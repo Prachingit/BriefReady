@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BriefReady — Clarify before you create</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-group">
+        <span class="brand-mark" aria-hidden="true">BR</span>
+        <div>
+          <h1 class="brand-title">BriefReady</h1>
+          <p class="brand-subtitle">Clarify before you create</p>
+        </div>
+      </div>
+      <div class="topbar-actions" id="topbar-actions" hidden>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-back-input">Edit request</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-new-draft">New request</button>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <!-- SCREEN 1: INPUT -->
+      <section id="screen-input" class="screen-input" aria-labelledby="input-heading">
+        <div class="panel input-panel">
+          <div class="panel-header">
+            <div>
+              <h2 id="input-heading" class="section-heading">Paste a client request</h2>
+              <p class="helper-text">Separate confirmed facts from vague wording and missing scope before quoting or building.</p>
+            </div>
+            <div class="sample-bar" aria-label="Sample project requests">
+              <span class="sample-label">Samples:</span>
+              <button type="button" class="chip-btn" data-sample="bakery">Online bakery</button>
+              <button type="button" class="chip-btn" data-sample="fest">College fest website</button>
+              <button type="button" class="chip-btn" data-sample="gym">Gym booking app</button>
+            </div>
+          </div>
+
+          <label for="request-textarea" class="sr-only">Client project request text</label>
+          <textarea
+            id="request-textarea"
+            class="request-textarea"
+            rows="11"
+            placeholder="Paste an email, WhatsApp message, or Slack thread from a client or teammate..."
+            spellcheck="true"
+          ></textarea>
+
+          <div class="live-telemetry" aria-live="polite">
+            <div class="telemetry-counts">
+              <span id="word-count">0 words</span>
+              <span class="dot-sep" aria-hidden="true">/</span>
+              <span id="char-count">0 / 15,000 chars</span>
+            </div>
+            <div id="live-vague-chips" class="vague-chips" aria-label="Vague words detected while typing"></div>
+          </div>
+
+          <div id="input-error" class="error-banner" role="alert" hidden></div>
+
+          <div id="processing-box" class="processing-box" aria-live="polite" hidden>
+            <div class="processing-title">Analysing request</div>
+            <ul id="processing-steps" class="processing-steps"></ul>
+          </div>
+
+          <div class="input-footer">
+            <button type="button" class="btn btn-primary" id="btn-analyse">Analyse request</button>
+            <button type="button" class="btn btn-ghost" id="btn-clear-input">Clear</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN 2: WORKSPACE -->
+      <section id="screen-workspace" class="screen-workspace" aria-label="Draft brief workspace" hidden>
+        <div class="workspace-grid">
+          <!-- LEFT: ORIGINAL MESSAGE -->
+          <aside class="panel original-panel" aria-labelledby="original-heading">
+            <div class="panel-header compact">
+              <div>
+                <h2 id="original-heading" class="panel-title">Original request</h2>
+                <p class="helper-text">Hover or tap a highlight to jump to its brief item.</p>
+              </div>
+              <span id="engine-badge" class="meta-badge">Rules</span>
+            </div>
+            <div class="legend-row" aria-label="Highlight legend">
+              <span class="legend-pill legend-confirmed">Confirmed</span>
+              <span class="legend-pill legend-unclear">Unclear</span>
+            </div>
+            <div id="original-highlighted" class="original-highlighted" tabindex="0"></div>
+          </aside>
+
+          <!-- RIGHT: DRAFT BRIEF -->
+          <div class="panel brief-panel" aria-labelledby="brief-heading">
+            <div class="brief-header">
+              <div>
+                <h2 id="brief-heading" class="panel-title">Draft brief</h2>
+                <p class="helper-text">Click any text to edit inline. Changes save locally and update copied output.</p>
+              </div>
+              <div class="copy-actions">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-brief">Copy brief</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-copy-questions">Copy client questions</button>
+              </div>
+            </div>
+
+            <div class="tab-bar" role="tablist" aria-label="Brief sections">
+              <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="all">All</button>
+              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="summary">Summary</button>
+              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="confirmed">
+                Confirmed <span class="tab-count" id="count-confirmed">0</span>
+              </button>
+              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="unclear">
+                Unclear <span class="tab-count" id="count-unclear">0</span>
+              </button>
+              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="missing">
+                Missing <span class="tab-count" id="count-missing">0</span>
+              </button>
+              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="checklist">
+                Checklist <span class="tab-count" id="count-checklist">0</span>
+              </button>
+              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="questions">
+                Questions <span class="tab-count" id="count-questions">0</span>
+              </button>
+            </div>
+
+            <div id="brief-sections" class="brief-sections">
+              <!-- Summary -->
+              <section class="brief-section" data-section="summary" aria-labelledby="sec-summary-title">
+                <div class="section-head">
+                  <h3 id="sec-summary-title" class="section-label">Summary</h3>
+                </div>
+                <div class="summary-card">
+                  <label for="summary-input" class="sr-only">Brief summary</label>
+                  <textarea id="summary-input" class="inline-textarea" rows="3"></textarea>
+                </div>
+              </section>
+
+              <!-- Confirmed -->
+              <section class="brief-section" data-section="confirmed" aria-labelledby="sec-confirmed-title">
+                <div class="section-head">
+                  <h3 id="sec-confirmed-title" class="section-label status-confirmed">Confirmed</h3>
+                  <button type="button" class="btn btn-ghost btn-xs" id="btn-add-confirmed">+ Add confirmed</button>
+                </div>
+                <div id="list-confirmed" class="card-list"></div>
+              </section>
+
+              <!-- Unclear -->
+              <section class="brief-section" data-section="unclear" aria-labelledby="sec-unclear-title">
+                <div class="section-head">
+                  <h3 id="sec-unclear-title" class="section-label status-unclear">Unclear</h3>
+                  <button type="button" class="btn btn-ghost btn-xs" id="btn-add-unclear">+ Add unclear</button>
+                </div>
+                <div id="list-unclear" class="card-list"></div>
+              </section>
+
+              <!-- Missing -->
+              <section class="brief-section" data-section="missing" aria-labelledby="sec-missing-title">
+                <div class="section-head">
+                  <h3 id="sec-missing-title" class="section-label status-missing">Missing</h3>
+                  <button type="button" class="btn btn-ghost btn-xs" id="btn-add-missing">+ Add missing</button>
+                </div>
+                <div id="list-missing" class="card-list"></div>
+              </section>
+
+              <!-- Checklist -->
+              <section class="brief-section" data-section="checklist" aria-labelledby="sec-checklist-title">
+                <div class="section-head">
+                  <h3 id="sec-checklist-title" class="section-label">Checklist</h3>
+                  <button type="button" class="btn btn-ghost btn-xs" id="btn-add-checklist">+ Add task</button>
+                </div>
+                <div id="list-checklist" class="card-list"></div>
+              </section>
+
+              <!-- Questions -->
+              <section class="brief-section" data-section="questions" aria-labelledby="sec-questions-title">
+                <div class="section-head">
+                  <h3 id="sec-questions-title" class="section-label">Client questions</h3>
+                  <button type="button" class="btn btn-ghost btn-xs" id="btn-add-question">+ Add question</button>
+                </div>
+                <div id="list-questions" class="card-list"></div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Toast for Copy / Undo feedback -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+    <span id="toast-message"></span>
+    <button type="button" id="toast-undo" class="toast-undo" hidden>Undo</button>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
