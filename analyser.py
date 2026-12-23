@@ -430,11 +430,18 @@ def analyse_with_rules(text: str) -> dict[str, Any]:
     checklist: list[dict[str, str]] = []
     chk_idx = 1
 
+    def _clip_words(s: str, limit: int = 68) -> str:
+        s = s.strip()
+        if len(s) <= limit:
+            return s
+        cut = s[:limit].rsplit(" ", 1)[0]
+        return f"{cut or s[:limit]}..."
+
     for u in unclear[:4]:
         checklist.append(
             {
                 "id": f"chk-{chk_idx}",
-                "task": f"Clarify '{u['requirement'][:60]}' before scoping",
+                "task": f"Clarify '{_clip_words(u['requirement'])}' before scoping",
                 "linked_item_id": u["id"],
             }
         )
@@ -455,7 +462,7 @@ def analyse_with_rules(text: str) -> dict[str, Any]:
         checklist.append(
             {
                 "id": f"chk-{chk_idx}",
-                "task": f"Lock confirmed item into scope: {c['requirement'][:60]}",
+                "task": f"Lock confirmed item into scope: {_clip_words(c['requirement'])}",
                 "linked_item_id": c["id"],
             }
         )

@@ -179,3 +179,31 @@ def test_user_data_isolation_and_guest_import(isolated_app) -> None:
     res_get_a = client_a.get(f"/api/projects/{proj_id}")
     assert res_get_a.status_code == 200
     assert res_get_a.get_json()["project"]["title"] == "User A Bakery"
+
+
+def test_dashboard_project_summary_fields(isolated_app) -> None:
+    client = isolated_app.test_client()
+    csrf = _get_csrf(client)
+    client.post(
+        "/api/auth/signup",
+        headers={"X-CSRF-Token": csrf},
+        json={"email": "dash@example.com", "password": "password123"},
+    )
+
+    brief = analyse_request(
+        "We run Hearth & Crumb Bakery and need a modern website ASAP with online ordering and a menu page."
+    )
+    res_create = client.post(
+        "/api/projects",
+        headers={"X-CSRF-Token": csrf},
+        json={"title": "Hearth & Crumb Bakery", "original_text": "Bakery msg", "brief": brief},
+    )
+    assert res_create.status_code == 201
+
+    projects = client.get("/api/projects").get_json()["projects"]
+    assert len(projects) == 1
+    p = projects[0]
+    assert p["status"] in ("Blocked", "Needs answers", "Ready to brief", "In review")
+    assert isinstance(p["open_questions"], int) and p["open_questions"] >= 1
+    assert isinstance(p["next_action"], str) and len(p["next_action"]) > 3
+    assert p["next_step"] in ("message", "check", "review", "readiness", "questions", "brief")

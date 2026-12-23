@@ -3,441 +3,444 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Paste a vague client request and get an editable brief that separates what is confirmed, unclear and missing.">
   <title>BriefReady — Clarify before you create</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,400;1,400&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-  <div class="app-shell">
-    <header class="topbar no-print">
-      <button type="button" class="brand-group brand-btn" id="btn-brand-home" aria-label="BriefReady home">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="topbar no-print">
+    <div class="topbar-inner">
+      <button type="button" class="brand" id="btn-brand-home" aria-label="BriefReady home">
         <span class="brand-mark" aria-hidden="true">BR</span>
-        <span class="brand-text">
-          <span class="brand-title">BriefReady</span>
-          <span class="brand-subtitle">Clarify before you create</span>
-        </span>
+        <span class="brand-name">BriefReady</span>
+        <span class="brand-tag">Clarify before you create</span>
       </button>
+      <div class="topbar-actions" id="topbar-actions"></div>
+    </div>
+  </header>
 
-      <div class="topbar-actions" id="topbar-actions">
-        <!-- Populated dynamically based on auth & screen state -->
+  <main id="main" tabindex="-1">
+    <!-- ============ LANDING ============ -->
+    <section id="screen-landing" class="screen screen-landing" aria-labelledby="landing-title" hidden>
+      <div class="landing-grid">
+        <div class="landing-copy">
+          <p class="kicker">For freelancers, developers, designers and student teams</p>
+          <h1 id="landing-title" class="display">Turn a vague client message into a brief you can quote from.</h1>
+          <p class="lede">Paste the email or WhatsApp message. BriefReady marks what the client actually said, what is unclear and what is missing, and never presents a guess as a fact.</p>
+          <div class="cta-row">
+            <button type="button" class="btn btn-primary btn-lg" id="btn-try-guest">Try without an account</button>
+            <button type="button" class="btn btn-secondary btn-lg" id="btn-landing-login">Log in</button>
+            <button type="button" class="btn btn-link" id="btn-landing-signup">Create an account</button>
+          </div>
+          <p class="fineprint">No sign-up needed. Guest drafts stay in this browser and can move into an account later.</p>
+
+          <ol class="how-list">
+            <li><span class="how-num">01</span><span><strong>Paste</strong> the request exactly as you got it.</span></li>
+            <li><span class="how-num">02</span><span><strong>Check and review</strong> typos, facts, gaps and possible dependencies.</span></li>
+            <li><span class="how-num">03</span><span><strong>Send questions</strong> and export a clean brief.</span></li>
+          </ol>
+        </div>
+
+        <aside class="specimen" aria-labelledby="demo-title">
+          <div class="specimen-head">
+            <p class="kicker">Live demo · real analysis engine</p>
+            <h2 id="demo-title" class="h3">See how a message gets sorted</h2>
+          </div>
+          <div class="segmented" role="group" aria-label="Demo messages">
+            <button type="button" class="seg-btn" data-demo="0" aria-pressed="true">Bakery</button>
+            <button type="button" class="seg-btn" data-demo="1" aria-pressed="false">College fest</button>
+            <button type="button" class="seg-btn" data-demo="2" aria-pressed="false">Gym app</button>
+          </div>
+          <blockquote id="demo-quote" class="specimen-quote"></blockquote>
+          <p id="demo-status" class="demo-status" aria-live="polite"></p>
+          <div id="demo-output" class="demo-output"></div>
+        </aside>
       </div>
-    </header>
+    </section>
 
-    <!-- Journey Progress Indicator -->
-    <nav id="journey-bar" class="journey-bar no-print" aria-label="Project workflow progress" hidden>
-      <ol class="journey-steps">
-        <li class="journey-step" data-step="input"><button type="button" class="journey-step-btn" data-jump="input">1. Paste &amp; Analyse</button></li>
-        <li class="journey-step" data-step="review"><button type="button" class="journey-step-btn" data-jump="review">2. Review</button></li>
-        <li class="journey-step" data-step="dependencies"><button type="button" class="journey-step-btn" data-jump="dependencies">3. Dependencies &amp; Readiness</button></li>
-        <li class="journey-step" data-step="brief"><button type="button" class="journey-step-btn" data-jump="brief">4. Brief &amp; Export</button></li>
-      </ol>
-    </nav>
+    <!-- ============ AUTH ============ -->
+    <section id="screen-auth" class="screen screen-narrow" aria-labelledby="auth-heading" hidden>
+      <div class="card form-card">
+        <div class="segmented segmented-full" role="tablist" aria-label="Log in or sign up">
+          <button type="button" class="seg-btn" id="tab-auth-login" role="tab" aria-selected="true">Log in</button>
+          <button type="button" class="seg-btn" id="tab-auth-signup" role="tab" aria-selected="false">Sign up</button>
+        </div>
+        <h1 id="auth-heading" class="h2">Log in to BriefReady</h1>
+        <p class="muted" id="auth-subtitle">Open your saved projects.</p>
 
-    <main id="main-content">
-      <!-- SCREEN 0: LANDING -->
-      <section id="screen-landing" class="screen-landing" aria-labelledby="landing-headline" hidden>
-        <div class="landing-grid">
-          <div class="panel landing-hero">
-            <span class="meta-badge">Phase 1 + 2 Live Workspace</span>
-            <h1 id="landing-headline" class="landing-headline">
-              Turn vague client messages into clear, ready-to-build project briefs.
-            </h1>
-            <p class="landing-copy">
-              Paste an email, WhatsApp message, or Slack thread. BriefReady separates confirmed requirements from vague wording, flags missing essentials, surfaces hidden feature dependencies, and tracks what is ready to plan before you quote.
-            </p>
-            <div class="landing-ctas">
-              <button type="button" class="btn btn-primary" id="btn-try-guest">Try without an account</button>
-              <button type="button" class="btn btn-secondary" id="btn-landing-signup">Sign up</button>
-              <button type="button" class="btn btn-ghost" id="btn-landing-login">Log in</button>
-            </div>
-            <p class="helper-text">No sign-in required for guest mode. Your draft stays in your browser and can be imported if you create an account.</p>
+        <form id="auth-form" class="form-stack" novalidate>
+          <div class="field">
+            <label for="auth-email" class="label">Email</label>
+            <input type="email" id="auth-email" class="input" required autocomplete="email" placeholder="you@example.com">
           </div>
+          <div class="field">
+            <label for="auth-password" class="label">Password</label>
+            <input type="password" id="auth-password" class="input" required minlength="8" autocomplete="current-password" placeholder="8+ characters">
+          </div>
+          <label id="guest-import-box" class="check-row callout" hidden>
+            <input type="checkbox" id="chk-import-guest" checked>
+            <span>Move my guest draft into this account</span>
+          </label>
+          <div id="auth-error" class="banner banner-error" role="alert" hidden></div>
+          <button type="submit" class="btn btn-primary btn-block" id="btn-auth-submit">Log in</button>
+          <button type="button" class="btn btn-link" id="btn-auth-guest">Continue as guest instead</button>
+        </form>
+      </div>
+    </section>
 
-          <div class="panel landing-demo" aria-labelledby="demo-heading">
-            <div class="panel-header compact">
-              <div>
-                <h2 id="demo-heading" class="panel-title">Live classification preview</h2>
-                <p class="helper-text">Click a snippet to see how BriefReady separates facts from assumptions.</p>
-              </div>
-            </div>
-            <div class="demo-snippets" role="group" aria-label="Demo snippets">
-              <button type="button" class="chip-btn active" data-demo="0">Vague bakery request</button>
-              <button type="button" class="chip-btn" data-demo="1">Concrete scope + gap</button>
-              <button type="button" class="chip-btn" data-demo="2">Booking + dependency</button>
-            </div>
-            <blockquote id="demo-quote" class="demo-quote"></blockquote>
-            <div id="demo-output" class="demo-output"></div>
+    <!-- ============ ONBOARDING ============ -->
+    <section id="screen-onboarding" class="screen screen-narrow" aria-labelledby="onboarding-heading" hidden>
+      <div class="card form-card">
+        <p class="kicker">Optional · 30 seconds</p>
+        <h1 id="onboarding-heading" class="h2">Tell us how you work</h1>
+        <p class="muted">Tunes explanation detail across your workspace. You can skip this.</p>
+        <form id="onboarding-form" class="form-stack">
+          <div class="field">
+            <label for="onb-name" class="label">Your name</label>
+            <input type="text" id="onb-name" class="input" autocomplete="name" placeholder="e.g. Prachi">
+          </div>
+          <div class="field">
+            <label for="onb-role" class="label">Role</label>
+            <input type="text" id="onb-role" class="input" placeholder="e.g. Freelance developer">
+          </div>
+          <div class="field">
+            <label for="onb-skills" class="label">Skills &amp; tools</label>
+            <input type="text" id="onb-skills" class="input" placeholder="e.g. Flask, Figma, Shopify">
+          </div>
+          <div class="field">
+            <label for="onb-level" class="label">Preferred explanation detail</label>
+            <select id="onb-level" class="input">
+              <option value="concise">Concise (bulleted scope)</option>
+              <option value="detailed">Detailed (reasons &amp; edge cases)</option>
+              <option value="client_friendly">Plain language</option>
+            </select>
+          </div>
+          <div id="onb-error" class="banner banner-error" role="alert" hidden></div>
+          <button type="submit" class="btn btn-primary btn-block" id="btn-onb-save">Save and continue</button>
+          <button type="button" class="btn btn-link" id="btn-onb-skip">Skip for now</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ============ DASHBOARD ============ -->
+    <section id="screen-dashboard" class="screen" aria-labelledby="dashboard-heading" hidden>
+      <div class="page-head">
+        <div>
+          <p class="kicker" id="dashboard-greeting">Your workspace</p>
+          <h1 id="dashboard-heading" class="h1">Projects</h1>
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-new-project">New project</button>
+      </div>
+      <div class="toolbar">
+        <label for="dashboard-search" class="sr-only">Search projects</label>
+        <input type="search" id="dashboard-search" class="input input-search" placeholder="Search by title">
+        <span id="dashboard-count" class="mono-label" aria-live="polite"></span>
+      </div>
+      <div id="dashboard-error" class="banner banner-error" role="alert" hidden></div>
+      <div class="proj-table-head" id="proj-table-head" aria-hidden="true">
+        <span>Project</span><span>Status</span><span>Open questions</span><span>Next action</span><span></span>
+      </div>
+      <div id="dashboard-list" class="proj-list" aria-live="polite"></div>
+    </section>
+
+    <!-- ============ PROJECT WORKSPACE (6-STEP STEPPER) ============ -->
+    <section id="screen-project" class="screen screen-project" aria-label="Project workspace" hidden>
+      <div class="project-head no-print">
+        <div class="project-title-row">
+          <label for="project-title" class="sr-only">Project title</label>
+          <input type="text" id="project-title" class="title-input" value="Untitled project" maxlength="200">
+          <div class="project-meta">
+            <span id="save-status" class="save-status" aria-live="polite">Saved in browser</span>
+            <span id="engine-badge" class="tag" hidden>Rule engine</span>
           </div>
         </div>
-      </section>
+        <nav class="stepper" aria-label="Project steps">
+          <ol class="stepper-list">
+            <li><button type="button" class="step" data-step="message"><span class="step-num">01</span><span class="step-label">Message</span></button></li>
+            <li><button type="button" class="step" data-step="check"><span class="step-num">02</span><span class="step-label">Check</span></button></li>
+            <li><button type="button" class="step" data-step="review"><span class="step-num">03</span><span class="step-label">Review</span></button></li>
+            <li><button type="button" class="step" data-step="readiness"><span class="step-num">04</span><span class="step-label">Readiness</span></button></li>
+            <li><button type="button" class="step" data-step="questions"><span class="step-num">05</span><span class="step-label">Questions</span></button></li>
+            <li><button type="button" class="step" data-step="brief"><span class="step-num">06</span><span class="step-label">Brief</span></button></li>
+          </ol>
+          <div class="stepper-track" aria-hidden="true"><span id="stepper-bar" class="stepper-bar"></span></div>
+        </nav>
+      </div>
 
-      <!-- SCREEN: AUTH (SIGN UP / LOG IN) -->
-      <section id="screen-auth" class="screen-auth" aria-labelledby="auth-heading" hidden>
-        <div class="panel auth-panel">
-          <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
-            <button type="button" class="tab-btn active" id="tab-auth-login" role="tab" aria-selected="true">Log in</button>
-            <button type="button" class="tab-btn" id="tab-auth-signup" role="tab" aria-selected="false">Sign up</button>
-          </div>
+      <div id="stale-banner" class="banner banner-warn stale-banner no-print" role="status" hidden>
+        <span class="pill pill-amber">Text changed</span>
+        <span class="banner-body">The message changed after analysis. Re-analysing keeps your manual edits.</span>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-stale-reanalyse">Re-analyse</button>
+      </div>
 
-          <h2 id="auth-heading" class="section-heading">Log in to BriefReady</h2>
-          <p class="helper-text" id="auth-subtitle">Access your saved projects across sessions and devices.</p>
-
-          <form id="auth-form" class="auth-form" novalidate>
-            <div class="form-field">
-              <label for="auth-email" class="field-label">Email</label>
-              <input type="email" id="auth-email" class="text-input" required autocomplete="email" placeholder="you@example.com">
-            </div>
-            <div class="form-field">
-              <label for="auth-password" class="field-label">Password</label>
-              <input type="password" id="auth-password" class="text-input" required minlength="8" autocomplete="current-password" placeholder="At least 8 characters">
-            </div>
-
-            <div id="guest-import-box" class="guest-import-box" hidden>
-              <label class="checkbox-inline">
-                <input type="checkbox" id="chk-import-guest" checked>
-                <span>Move my current guest draft into this account</span>
-              </label>
-            </div>
-
-            <div id="auth-error" class="error-banner" role="alert" hidden></div>
-
-            <div class="input-footer">
-              <button type="submit" class="btn btn-primary" id="btn-auth-submit">Log in</button>
-              <button type="button" class="btn btn-ghost" id="btn-auth-guest">Continue as guest</button>
-            </div>
-          </form>
+      <!-- STEP 01 (Message) & STEP 02 (Check) -->
+      <div class="step-panel" id="panel-compose" hidden>
+        <div class="step-intro">
+          <p class="kicker" id="compose-kicker">Step 01 · Message</p>
+          <h2 class="h2 step-heading" id="compose-title" tabindex="-1">Paste the client's message</h2>
+          <p class="muted" id="compose-sub">Paste it as you received it. Nothing is changed without your action.</p>
         </div>
-      </section>
 
-      <!-- SCREEN: ONBOARDING (SKIPPABLE) -->
-      <section id="screen-onboarding" class="screen-onboarding" aria-labelledby="onboarding-heading" hidden>
-        <div class="panel auth-panel">
-          <span class="meta-badge">Optional setup</span>
-          <h2 id="onboarding-heading" class="section-heading">Tailor your workspace</h2>
-          <p class="helper-text">Share your role and preferred detail level, or skip straight to your dashboard.</p>
-
-          <form id="onboarding-form" class="auth-form">
-            <div class="form-field">
-              <label for="onb-name" class="field-label">Your name</label>
-              <input type="text" id="onb-name" class="text-input" placeholder="e.g. Prachi Singh">
-            </div>
-            <div class="form-field">
-              <label for="onb-role" class="field-label">Role</label>
-              <input type="text" id="onb-role" class="text-input" placeholder="e.g. Freelance Full-Stack Developer, Product Designer">
-            </div>
-            <div class="form-field">
-              <label for="onb-skills" class="field-label">Skills / stack</label>
-              <input type="text" id="onb-skills" class="text-input" placeholder="e.g. Flask, React, Figma, Shopify">
-            </div>
-            <div class="form-field">
-              <label for="onb-level" class="field-label">Preferred explanation level</label>
-              <select id="onb-level" class="text-input">
-                <option value="concise">Concise (bulleted engineering scope)</option>
-                <option value="detailed">Detailed (edge cases &amp; rationale)</option>
-                <option value="client_friendly">Client-friendly (plain language)</option>
-              </select>
-            </div>
-            <div id="onb-error" class="error-banner" role="alert" hidden></div>
-            <div class="input-footer">
-              <button type="submit" class="btn btn-primary" id="btn-onb-save">Save &amp; continue</button>
-              <button type="button" class="btn btn-ghost" id="btn-onb-skip">Skip for now</button>
-            </div>
-          </form>
-        </div>
-      </section>
-
-      <!-- SCREEN: DASHBOARD -->
-      <section id="screen-dashboard" class="screen-dashboard" aria-labelledby="dashboard-heading" hidden>
-        <div class="panel">
-          <div class="panel-header">
-            <div>
-              <h2 id="dashboard-heading" class="section-heading">Your projects</h2>
-              <p class="helper-text" id="dashboard-subtitle">Search, reopen, rename, or create a new project brief.</p>
-            </div>
-            <button type="button" class="btn btn-primary" id="btn-new-project">+ New project</button>
-          </div>
-
-          <div class="dashboard-toolbar">
-            <label for="dashboard-search" class="sr-only">Search projects</label>
-            <input type="search" id="dashboard-search" class="text-input search-input" placeholder="Search projects by title...">
-          </div>
-
-          <div id="dashboard-error" class="error-banner" role="alert" hidden></div>
-          <div id="dashboard-list" class="dashboard-list"></div>
-        </div>
-      </section>
-
-      <!-- SCREEN 1: INPUT -->
-      <section id="screen-input" class="screen-input" aria-labelledby="input-heading" hidden>
-        <div class="input-layout">
-          <div class="panel input-panel">
-            <div class="panel-header">
-              <div>
-                <h2 id="input-heading" class="section-heading">Paste a client request</h2>
-                <p class="helper-text">Typos and grammar issues are underlined live before you analyse.</p>
-              </div>
-              <div class="sample-bar" aria-label="Sample project requests">
-                <span class="sample-label">Samples:</span>
-                <button type="button" class="chip-btn" data-sample="bakery">Online bakery</button>
-                <button type="button" class="chip-btn" data-sample="fest">College fest website</button>
-                <button type="button" class="chip-btn" data-sample="gym">Gym booking app</button>
-              </div>
-            </div>
-
-            <div class="form-field" id="project-title-input-wrap" hidden>
-              <label for="input-project-title" class="field-label">Project title</label>
-              <input type="text" id="input-project-title" class="text-input" placeholder="e.g. Hearth & Crumb Bakery Website">
+        <div class="compose-grid" id="compose-grid">
+          <div class="compose-main">
+            <div class="sample-row" id="sample-row" aria-label="Sample project requests">
+              <span class="mono-label">Try a sample</span>
+              <button type="button" class="chip" data-sample="bakery">Online bakery</button>
+              <button type="button" class="chip" data-sample="fest">College fest website</button>
+              <button type="button" class="chip" data-sample="gym">Gym booking app</button>
             </div>
 
             <div class="editor-stage" id="editor-stage">
-              <div id="editor-backdrop" class="editor-backdrop" aria-hidden="true"></div>
-              <label for="request-textarea" class="sr-only">Client project request text</label>
+              <div id="editor-backdrop" class="editor-layer editor-backdrop" aria-hidden="true"></div>
+              <label for="request-textarea" class="sr-only">Client message</label>
               <textarea
                 id="request-textarea"
-                class="request-textarea editor-textarea"
-                rows="11"
-                placeholder="Paste an email, WhatsApp message, or Slack thread from a client or teammate..."
+                class="editor-layer editor-textarea"
                 spellcheck="false"
+                placeholder="Paste an email, WhatsApp message, or Slack thread..."
               ></textarea>
 
-              <!-- Floating suggestion card (bottom sheet on phones) -->
-              <div id="suggestion-card" class="suggestion-card" role="dialog" aria-label="Spelling or grammar suggestion" hidden>
-                <div class="suggestion-card-head">
-                  <div class="badge-group">
-                    <span id="sug-type-badge" class="status-badge">Spelling</span>
-                    <strong id="sug-original" class="sug-original"></strong>
-                  </div>
-                  <button type="button" class="ctrl-btn" id="btn-sug-close" aria-label="Close suggestion">Close</button>
+              <!-- Suggestion card (next to word on desktop, bottom sheet on mobile) -->
+              <div id="suggestion-card" class="sug-card" role="dialog" aria-modal="false" aria-labelledby="sug-original" hidden>
+                <div class="sug-head">
+                  <span id="sug-type-badge" class="pill pill-neutral">Spelling</span>
+                  <button type="button" class="icon-btn" id="btn-sug-close" aria-label="Close suggestion">Close</button>
                 </div>
-                <p id="sug-reason" class="helper-text sug-reason"></p>
-                <div id="sug-options" class="sug-options"></div>
+                <p class="sug-word"><span class="mono-label">Written</span> <strong id="sug-original"></strong></p>
+                <p id="sug-reason" class="sug-reason"></p>
+                <div id="sug-options" class="sug-options" role="group" aria-label="Suggestions"></div>
                 <div class="sug-actions">
-                  <button type="button" class="btn btn-primary btn-xs" id="btn-sug-apply">Apply</button>
-                  <button type="button" class="btn btn-secondary btn-xs" id="btn-sug-ignore">Ignore</button>
-                  <button type="button" class="btn btn-ghost btn-xs" id="btn-sug-dict">Add to my dictionary</button>
-                  <button type="button" class="btn btn-secondary btn-xs" id="btn-sug-ask-client" hidden>Add to client questions</button>
+                  <button type="button" class="btn btn-ink btn-sm" id="btn-sug-apply">Apply</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-sug-ignore">Ignore</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-sug-dict">Add to dictionary</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-sug-ask-client" hidden>Add to client questions</button>
                 </div>
               </div>
             </div>
 
-            <div class="live-telemetry" aria-live="polite">
-              <div class="telemetry-counts">
-                <span id="word-count">0 words</span>
-                <span class="dot-sep" aria-hidden="true">/</span>
-                <span id="char-count">0 / 15,000 chars</span>
-              </div>
-              <div id="live-vague-chips" class="vague-chips" aria-label="Vague words detected while typing"></div>
+            <div class="editor-foot" aria-live="polite">
+              <span class="mono-label" id="word-count">0 words</span>
+              <span class="mono-label" id="char-count">0 / 15,000</span>
+              <button type="button" id="issue-hint" class="issue-hint" hidden></button>
+              <div id="live-vague-chips" class="vague-chips" aria-label="Vague words found"></div>
+              <button type="button" class="btn btn-link btn-sm" id="btn-clear-input">Clear</button>
             </div>
 
-            <div id="input-error" class="error-banner" role="alert" hidden></div>
+            <div id="input-error" class="banner banner-error" role="alert" hidden></div>
 
-            <div id="processing-box" class="processing-box" aria-live="polite" hidden>
-              <div class="processing-title">Analysing request</div>
-              <ul id="processing-steps" class="processing-steps"></ul>
-            </div>
-
-            <div class="input-footer">
-              <button type="button" class="btn btn-primary" id="btn-analyse">Analyse request</button>
-              <button type="button" class="btn btn-ghost" id="btn-clear-input">Clear</button>
+            <div id="processing" class="processing" aria-live="polite" hidden>
+              <p class="kicker">Live analysis stages</p>
+              <ol id="processing-steps" class="stage-list"></ol>
             </div>
           </div>
 
-          <!-- MESSAGE CHECK SIDE PANEL -->
-          <aside class="panel check-panel" aria-labelledby="check-panel-heading">
-            <div class="panel-header compact">
-              <div>
-                <h3 id="check-panel-heading" class="panel-title">Message Check</h3>
-                <p class="helper-text">Review spelling &amp; grammar without altering client meaning.</p>
-              </div>
-              <span id="check-issue-count" class="meta-badge">0 issues</span>
+          <!-- Step 02 Check side panel -->
+          <aside class="check-panel" id="check-panel" aria-labelledby="check-panel-heading">
+            <div class="panel-head">
+              <h3 id="check-panel-heading" class="h4">Message check</h3>
+              <span id="check-issue-count" class="count-badge">0</span>
             </div>
-
-            <div id="external-ai-notice" class="ai-notice" hidden></div>
-
+            <p id="check-summary" class="muted small">Click any underline or item below to review suggestions.</p>
+            <p id="external-ai-notice" class="banner banner-info small" hidden></p>
             <div class="check-toolbar">
-              <button type="button" class="ctrl-btn" id="btn-check-prev" title="Previous issue">Prev</button>
-              <button type="button" class="ctrl-btn" id="btn-check-next" title="Next issue">Next</button>
-              <button type="button" class="ctrl-btn" id="btn-check-undo" disabled>Undo</button>
-              <button type="button" class="btn btn-secondary btn-xs" id="btn-apply-safe">Apply all safe fixes</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-check-prev">Previous</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-check-next">Next</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-check-undo" disabled>Undo</button>
             </div>
-
-            <div id="check-issue-list" class="check-issue-list" aria-live="polite"></div>
+            <button type="button" class="btn btn-secondary btn-block btn-sm" id="btn-apply-safe">Apply all safe fixes</button>
+            <div id="check-issue-list" class="issue-list" aria-live="polite"></div>
           </aside>
         </div>
-      </section>
+      </div>
 
-      <!-- SCREEN 2: WORKSPACE -->
-      <section id="screen-workspace" class="screen-workspace" aria-label="Draft brief workspace" hidden>
-        <div class="workspace-grid">
-          <!-- LEFT: ORIGINAL MESSAGE -->
-          <aside class="panel original-panel no-print" aria-labelledby="original-heading">
-            <div class="panel-header compact">
-              <div>
-                <h2 id="original-heading" class="panel-title">Original request</h2>
-                <p class="helper-text">Hover or tap a highlight to jump to its brief item.</p>
-              </div>
-              <div class="badge-group">
-                <span id="save-status" class="save-status" aria-live="polite">Saved locally</span>
-                <span id="engine-badge" class="meta-badge">Rules</span>
-              </div>
-            </div>
-            <div class="form-field">
-              <label for="workspace-project-title" class="field-label">Project title</label>
-              <input type="text" id="workspace-project-title" class="inline-input title-inline" value="Untitled Project">
-            </div>
-            <div class="legend-row" aria-label="Highlight legend">
-              <span class="legend-pill legend-confirmed">Confirmed</span>
-              <span class="legend-pill legend-unclear">Unclear</span>
-              <div class="view-toggle" role="group" aria-label="Original or corrected text view">
-                <button type="button" class="ctrl-btn is-active" id="btn-view-original">Original</button>
-                <button type="button" class="ctrl-btn" id="btn-view-corrected">Corrected</button>
+      <!-- STEP 03: Review -->
+      <div class="step-panel" id="panel-review" hidden>
+        <div class="step-intro">
+          <p class="kicker">Step 03 · Review</p>
+          <h2 class="h2 step-heading" id="review-heading" tabindex="-1">Review extracted facts and gaps</h2>
+          <details class="receipt" id="review-receipt"></details>
+        </div>
+
+        <!-- Mobile tabs for Review -->
+        <div class="pane-tabs segmented" role="tablist" aria-label="Review panes">
+          <button type="button" class="seg-btn" id="btn-pane-message" role="tab" aria-selected="false" aria-controls="pane-message">Original message</button>
+          <button type="button" class="seg-btn" id="btn-pane-req" role="tab" aria-selected="true" aria-controls="pane-req">Requirements <span class="count-badge" id="fcount-all-tab">0</span></button>
+        </div>
+
+        <div class="review-grid" id="review-grid" data-pane="req">
+          <aside class="pane pane-message" id="pane-message" aria-labelledby="pane-message-title">
+            <div class="panel-head">
+              <h3 id="pane-message-title" class="h4">Client's message</h3>
+              <div class="segmented segmented-sm" role="group" aria-label="Text version">
+                <button type="button" class="seg-btn" id="btn-view-original" aria-pressed="true">Original</button>
+                <button type="button" class="seg-btn" id="btn-view-corrected" aria-pressed="false">Corrected</button>
               </div>
             </div>
-            <div id="original-highlighted" class="original-highlighted" tabindex="0"></div>
+            <div class="legend" aria-label="Highlight legend">
+              <span class="pill pill-green">Confirmed</span>
+              <span class="pill pill-amber">Unclear</span>
+            </div>
+            <div id="original-highlighted" class="client-text" tabindex="0"></div>
+            <p class="muted small">Hover or tap a highlight to jump to its requirement card.</p>
           </aside>
 
-          <!-- RIGHT: DRAFT BRIEF -->
-          <div class="panel brief-panel" aria-labelledby="brief-heading">
-            <div class="brief-header no-print">
-              <div>
-                <h2 id="brief-heading" class="panel-title">Project workspace</h2>
-                <p class="helper-text">Click any text to edit inline. Changes autosave and update exports.</p>
+          <div class="pane pane-req" id="pane-req">
+            <div class="summary-block">
+              <label for="summary-input" class="mono-label">Summary</label>
+              <textarea id="summary-input" class="field-inline field-summary" rows="2"></textarea>
+            </div>
+
+            <div class="filter-row" role="group" aria-label="Filter requirements">
+              <button type="button" class="filter-btn" data-filter="all" aria-pressed="true">All <span id="fcount-all">0</span></button>
+              <button type="button" class="filter-btn" data-filter="confirmed" aria-pressed="false">Confirmed <span id="count-confirmed">0</span></button>
+              <button type="button" class="filter-btn" data-filter="unclear" aria-pressed="false">Unclear <span id="count-unclear">0</span></button>
+              <button type="button" class="filter-btn" data-filter="missing" aria-pressed="false">Missing <span id="count-missing">0</span></button>
+            </div>
+
+            <section class="req-section" data-cat="confirmed" aria-labelledby="sec-confirmed">
+              <div class="section-head">
+                <h3 id="sec-confirmed" class="section-title"><span class="pill pill-green">Confirmed</span> Stated by the client</h3>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-add-confirmed">+ Add confirmed</button>
               </div>
-              <div class="copy-actions">
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-brief">Copy brief</button>
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-download-md">Download .md</button>
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-print-pdf">Print PDF</button>
-                <button type="button" class="btn btn-primary btn-sm" id="btn-copy-questions">Copy client questions</button>
+              <div id="list-confirmed" class="card-stack"></div>
+            </section>
+
+            <section class="req-section" data-cat="unclear" aria-labelledby="sec-unclear">
+              <div class="section-head">
+                <h3 id="sec-unclear" class="section-title"><span class="pill pill-amber">Unclear</span> Vague or incomplete</h3>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-add-unclear">+ Add unclear</button>
               </div>
-            </div>
+              <div id="list-unclear" class="card-stack"></div>
+            </section>
 
-            <div class="tab-bar no-print" role="tablist" aria-label="Brief sections">
-              <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="all">All</button>
-              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="review">
-                Review <span class="tab-count" id="count-review">0</span>
-              </button>
-              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="dependencies">
-                Dependencies <span class="tab-count" id="count-dependencies">0</span>
-              </button>
-              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="readiness">
-                Readiness <span class="tab-count" id="count-readiness">0</span>
-              </button>
-              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="checklist">
-                Checklist &amp; Qs <span class="tab-count" id="count-checklist">0</span>
-              </button>
-              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="brief">
-                Brief Document
-              </button>
-            </div>
-
-            <div id="brief-sections" class="brief-sections">
-              <!-- Summary -->
-              <section class="brief-section" data-group="review" data-section="summary" aria-labelledby="sec-summary-title">
-                <div class="section-head">
-                  <h3 id="sec-summary-title" class="section-label">Overview &amp; Summary</h3>
-                </div>
-                <div class="summary-card">
-                  <label for="summary-input" class="sr-only">Brief summary</label>
-                  <textarea id="summary-input" class="inline-textarea" rows="3"></textarea>
-                </div>
-              </section>
-
-              <!-- Confirmed -->
-              <section class="brief-section" data-group="review" data-section="confirmed" aria-labelledby="sec-confirmed-title">
-                <div class="section-head">
-                  <h3 id="sec-confirmed-title" class="section-label status-confirmed">Confirmed (<span id="count-confirmed">0</span>)</h3>
-                  <button type="button" class="btn btn-ghost btn-xs no-print" id="btn-add-confirmed">+ Add confirmed</button>
-                </div>
-                <div id="list-confirmed" class="card-list"></div>
-              </section>
-
-              <!-- Unclear -->
-              <section class="brief-section" data-group="review" data-section="unclear" aria-labelledby="sec-unclear-title">
-                <div class="section-head">
-                  <h3 id="sec-unclear-title" class="section-label status-unclear">Unclear (<span id="count-unclear">0</span>)</h3>
-                  <button type="button" class="btn btn-ghost btn-xs no-print" id="btn-add-unclear">+ Add unclear</button>
-                </div>
-                <div id="list-unclear" class="card-list"></div>
-              </section>
-
-              <!-- Missing -->
-              <section class="brief-section" data-group="review" data-section="missing" aria-labelledby="sec-missing-title">
-                <div class="section-head">
-                  <h3 id="sec-missing-title" class="section-label status-missing">Missing (<span id="count-missing">0</span>)</h3>
-                  <button type="button" class="btn btn-ghost btn-xs no-print" id="btn-add-missing">+ Add missing</button>
-                </div>
-                <div id="list-missing" class="card-list"></div>
-              </section>
-
-              <!-- Dependencies -->
-              <section class="brief-section" data-group="dependencies" data-section="dependencies" aria-labelledby="sec-deps-title">
-                <div class="section-head">
-                  <h3 id="sec-deps-title" class="section-label">Possible Feature Dependencies</h3>
-                </div>
-                <p class="helper-text section-note">Supporting features the requested scope may require. Never marked Confirmed automatically.</p>
-                <div id="list-dependencies" class="card-list"></div>
-              </section>
-
-              <!-- Readiness -->
-              <section class="brief-section" data-group="readiness" data-section="readiness" aria-labelledby="sec-readiness-title">
-                <div class="section-head">
-                  <h3 id="sec-readiness-title" class="section-label">Readiness by Priority</h3>
-                </div>
-                <div id="readiness-counts-bar" class="readiness-counts-bar"></div>
-                <div id="list-readiness" class="card-list"></div>
-              </section>
-
-              <!-- Checklist -->
-              <section class="brief-section" data-group="checklist" data-section="checklist" aria-labelledby="sec-checklist-title">
-                <div class="section-head">
-                  <h3 id="sec-checklist-title" class="section-label">Checklist</h3>
-                  <button type="button" class="btn btn-ghost btn-xs no-print" id="btn-add-checklist">+ Add task</button>
-                </div>
-                <div id="list-checklist" class="card-list"></div>
-              </section>
-
-              <!-- Questions -->
-              <section class="brief-section" data-group="checklist" data-section="questions" aria-labelledby="sec-questions-title">
-                <div class="section-head">
-                  <h3 id="sec-questions-title" class="section-label">Client questions (<span id="count-questions">0</span>)</h3>
-                  <button type="button" class="btn btn-ghost btn-xs no-print" id="btn-add-question">+ Add question</button>
-                </div>
-                <div id="list-questions" class="card-list"></div>
-              </section>
-
-              <!-- Structured Brief Document -->
-              <section class="brief-section" data-group="brief" data-section="brief" aria-labelledby="sec-brief-doc-title">
-                <div class="section-head">
-                  <h3 id="sec-brief-doc-title" class="section-label">Structured Project Brief</h3>
-                </div>
-                <div id="structured-brief-doc" class="structured-brief-doc"></div>
-              </section>
-            </div>
+            <section class="req-section" data-cat="missing" aria-labelledby="sec-missing">
+              <div class="section-head">
+                <h3 id="sec-missing" class="section-title"><span class="pill pill-red">Missing</span> Not mentioned yet</h3>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-add-missing">+ Add missing</button>
+              </div>
+              <div id="list-missing" class="card-stack"></div>
+            </section>
           </div>
         </div>
-      </section>
-    </main>
-  </div>
+      </div>
 
-  <!-- Delete Project Confirmation Modal -->
-  <div id="confirm-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title" hidden>
-    <div class="panel modal-card">
-      <h3 id="confirm-modal-title" class="panel-title">Delete project?</h3>
-      <p id="confirm-modal-body" class="helper-text">This permanently removes the saved project and its brief.</p>
-      <div class="input-footer">
-        <button type="button" class="btn btn-primary" id="btn-confirm-delete">Delete project</button>
-        <button type="button" class="btn btn-ghost" id="btn-cancel-delete">Cancel</button>
+      <!-- STEP 04: Dependencies & Readiness -->
+      <div class="step-panel" id="panel-readiness" hidden>
+        <div class="step-intro">
+          <p class="kicker">Step 04 · Dependencies &amp; Readiness</p>
+          <h2 class="h2 step-heading" id="readiness-heading" tabindex="-1">Check dependencies and planning readiness</h2>
+          <p class="muted">Real item counts sorted by priority. Answer a blocker below or review possible supporting features.</p>
+        </div>
+        <div id="readiness-tiles" class="tiles"></div>
+        <div class="two-col">
+          <section aria-labelledby="sec-readiness">
+            <div class="section-head">
+              <h3 id="sec-readiness" class="section-title">Readiness by priority</h3>
+            </div>
+            <div id="list-readiness" class="card-stack"></div>
+          </section>
+          <section aria-labelledby="sec-deps">
+            <div class="section-head">
+              <h3 id="sec-deps" class="section-title">Possible dependencies <span class="count-badge" id="count-dependencies">0</span></h3>
+            </div>
+            <p class="muted small dep-intro">Supporting features this project may need. Never marked Confirmed automatically.</p>
+            <div id="list-dependencies" class="card-stack"></div>
+          </section>
+        </div>
+      </div>
+
+      <!-- STEP 05: Checklist & Questions -->
+      <div class="step-panel" id="panel-questions" hidden>
+        <div class="step-intro">
+          <p class="kicker">Step 05 · Checklist &amp; Questions</p>
+          <h2 class="h2 step-heading" id="questions-heading" tabindex="-1">Prepare client questions and pre-build tasks</h2>
+          <p class="muted" id="questions-progress"></p>
+        </div>
+        <div class="two-col two-col-wide">
+          <section aria-labelledby="sec-questions">
+            <div class="section-head">
+              <h3 id="sec-questions" class="section-title">Client questions <span class="count-badge" id="count-questions">0</span></h3>
+              <div class="section-actions">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-questions-inline">Copy client questions</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-add-question">+ Add question</button>
+              </div>
+            </div>
+            <div id="list-questions" class="card-stack"></div>
+          </section>
+          <section aria-labelledby="sec-checklist">
+            <div class="section-head">
+              <h3 id="sec-checklist" class="section-title">Checklist <span class="mono-label" id="checklist-progress"></span></h3>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-add-checklist">+ Add task</button>
+            </div>
+            <div id="list-checklist" class="card-stack"></div>
+          </section>
+        </div>
+      </div>
+
+      <!-- STEP 06: Brief & Export -->
+      <div class="step-panel" id="panel-brief" hidden>
+        <div class="step-intro no-print">
+          <p class="kicker">Step 06 · Brief &amp; Export</p>
+          <h2 class="h2 step-heading" id="brief-heading" tabindex="-1">Edit and export the project brief</h2>
+          <p class="muted">Edit the overview inline or jump to any section. Copied and downloaded files always reflect your latest edits.</p>
+        </div>
+        <div class="brief-grid">
+          <article id="brief-doc" class="brief-doc" aria-label="Project brief document"></article>
+          <aside class="export-panel no-print" aria-labelledby="export-title">
+            <h3 id="export-title" class="h4">Export options</h3>
+            <button type="button" class="btn btn-secondary btn-block" id="btn-download-md">Download Markdown (.md)</button>
+            <button type="button" class="btn btn-secondary btn-block" id="btn-print-pdf">Print / Save as PDF</button>
+            <button type="button" class="btn btn-secondary btn-block" id="btn-copy-questions">Copy client questions</button>
+            <p class="muted small">Primary button below copies the full brief as clean Markdown.</p>
+          </aside>
+        </div>
+      </div>
+
+      <footer class="step-footer no-print" id="step-footer">
+        <button type="button" class="btn btn-secondary" id="btn-step-back">Back</button>
+        <p id="step-hint" class="step-hint" aria-live="polite"></p>
+        <button type="button" class="btn btn-primary" id="btn-step-primary">Check message</button>
+      </footer>
+    </section>
+  </main>
+
+  <!-- Delete confirmation modal -->
+  <div id="confirm-modal" class="modal-backdrop" hidden>
+    <div class="modal card" role="alertdialog" aria-modal="true" aria-labelledby="confirm-modal-title" aria-describedby="confirm-modal-body">
+      <h2 id="confirm-modal-title" class="h3">Delete project?</h2>
+      <p id="confirm-modal-body" class="muted"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="btn-cancel-delete">Cancel</button>
+        <button type="button" class="btn btn-ink" id="btn-confirm-delete">Delete project</button>
       </div>
     </div>
   </div>
 
-  <!-- Toast for Copy / Undo feedback -->
+  <!-- Rename modal -->
+  <div id="rename-modal" class="modal-backdrop" hidden>
+    <form class="modal card" role="dialog" aria-modal="true" aria-labelledby="rename-title" id="rename-form">
+      <h2 id="rename-title" class="h3">Rename project</h2>
+      <div class="field">
+        <label for="rename-input" class="label">Project title</label>
+        <input type="text" id="rename-input" class="input" maxlength="200" required>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="btn-rename-cancel">Cancel</button>
+        <button type="submit" class="btn btn-ink">Save title</button>
+      </div>
+    </form>
+  </div>
+
   <div id="toast" class="toast no-print" role="status" aria-live="polite" hidden>
     <span id="toast-message"></span>
     <button type="button" id="toast-undo" class="toast-undo" hidden>Undo</button>
   </div>
+  <div id="sr-announcer" class="sr-only" aria-live="polite"></div>
 
   <script src="/static/app.js"></script>
 </body>
