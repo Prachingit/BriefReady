@@ -3,6 +3,8 @@
 
   const STORAGE_KEY = "briefready_draft_v1";
   const DICT_STORAGE_KEY = "briefready_user_dict_v1";
+  const TERM_PREFS_KEY = "briefready_term_prefs_v1";
+  const SHARE_CACHE_KEY = "briefready_share_cache_v1";
   const STEPS = ["message", "check", "review", "readiness", "questions", "brief"];
 
   const SAMPLES = {
@@ -76,17 +78,30 @@
     checkUndoStack: [],
     queuedClientQuestions: [],
     analysedSnapshotText: "",
-    lastMovedId: null
+    lastMovedId: null,
+    // Phase 4: Term Help & Client Review
+    projectTerms: [],
+    glossarySize: 87,
+    termLevel: "beginner",
+    knownTerms: [],
+    showKnownTermsInDrawer: false,
+    activeTermObj: null,
+    activeTermAnchor: null,
+    activeShare: null,
+    shareUrlCache: {}
   };
 
   let undoCallback = null;
   let toastTimer = null;
   let autosaveTimer = null;
   let checkDebounceTimer = null;
+  let termsDebounceTimer = null;
+  let sharePollTimer = null;
   let pendingDeleteProjectId = null;
   let pendingRenameProjectId = null;
   let heroDeskController = null;
   let authReturnFocusEl = null;
+  let drawerReturnFocusEl = null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -155,8 +170,19 @@
     // Project Header & Stepper
     projectTitle: $("project-title"),
     saveStatus: $("save-status"),
+    projectReviewPill: $("project-review-pill"),
     engineBadge: $("engine-badge"),
+    btnOpenTerms: $("btn-open-terms"),
+    termsCountBadge: $("terms-count-badge"),
+    btnOpenShare: $("btn-open-share"),
+    sharePendingBadge: $("share-pending-badge"),
     stepperBar: $("stepper-bar"),
+    versionBanner: $("version-banner"),
+    versionBannerPill: $("version-banner-pill"),
+    versionBannerTitle: $("version-banner-title"),
+    versionBannerSub: $("version-banner-sub"),
+    versionDiffList: $("version-diff-list"),
+    btnVersionShare: $("btn-version-share"),
     staleBanner: $("stale-banner"),
     btnStaleReanalyse: $("btn-stale-reanalyse"),
     // Panels
@@ -227,6 +253,7 @@
     // Questions & Checklist
     questionsProgress: $("questions-progress"),
     countQuestions: $("count-questions"),
+    btnShareFromQuestions: $("btn-share-from-questions"),
     btnCopyQuestionsInline: $("btn-copy-questions-inline"),
     btnAddQuestion: $("btn-add-question"),
     listQuestions: $("list-questions"),
@@ -235,9 +262,51 @@
     listChecklist: $("list-checklist"),
     // Brief & Export
     briefDoc: $("brief-doc"),
+    briefSharePill: $("brief-share-pill"),
+    briefShareDesc: $("brief-share-desc"),
+    btnShareFromBrief: $("btn-share-from-brief"),
     btnDownloadMd: $("btn-download-md"),
     btnPrintPdf: $("btn-print-pdf"),
     btnCopyQuestions: $("btn-copy-questions"),
+    // Term Help Card & Terms Drawer
+    termCard: $("term-card"),
+    termCardTitle: $("term-card-title"),
+    termCardLevel: $("term-card-level"),
+    termCardSkillTag: $("term-card-skill-tag"),
+    btnTermClose: $("btn-term-close"),
+    termCardPlain: $("term-card-plain"),
+    termCardAiBadge: $("term-card-ai-badge"),
+    termCardWhy: $("term-card-why"),
+    termCardQuestion: $("term-card-question"),
+    btnTermSimpler: $("btn-term-simpler"),
+    btnTermKnow: $("btn-term-know"),
+    btnTermAsk: $("btn-term-ask"),
+    termsDrawer: $("terms-drawer"),
+    termsBackdrop: $("terms-backdrop"),
+    btnTermsClose: $("btn-terms-close"),
+    glossaryTotalCount: $("glossary-total-count"),
+    chkShowKnownTerms: $("chk-show-known-terms"),
+    termsDrawerList: $("terms-drawer-list"),
+    // Client Share Drawer
+    shareDrawer: $("share-drawer"),
+    shareBackdrop: $("share-backdrop"),
+    btnShareClose: $("btn-share-close"),
+    shareStatusPill: $("share-status-pill"),
+    shareVersionTag: $("share-version-tag"),
+    shareStatusRail: $("share-status-rail"),
+    shareExpiryDays: $("share-expiry-days"),
+    btnCreateShare: $("btn-create-share"),
+    shareActiveBox: $("share-active-box"),
+    shareUrlInput: $("share-url-input"),
+    btnCopyShareUrl: $("btn-copy-share-url"),
+    shareExpiryText: $("share-expiry-text"),
+    linkOpenShare: $("link-open-share"),
+    btnRevokeShare: $("btn-revoke-share"),
+    shareError: $("share-error"),
+    shareRepliesCount: $("share-replies-count"),
+    btnRefreshShare: $("btn-refresh-share"),
+    shareRepliesList: $("share-replies-list"),
+    shareHistoryList: $("share-history-list"),
     // Footer
     stepFooter: $("step-footer"),
     btnStepBack: $("btn-step-back"),
@@ -307,10 +376,12 @@
     if (brandMatch && brandMatch[1]) {
       return brandMatch[1].replace(/\s+(?:and|with|is|in)$/i, "").trim();
     }
-    const firstSentence = raw.split(/[.!?\r\n]/)[0].trim();
+    const strippedGreeting = raw.replace(/^(?:hi|hello|hey|dear)(?:\s+(?:team|there|all|folks|[A-Za-z]+))?\s*[!,.:\-]*\s*/i, "").trim() || raw;
+    const firstSentence = strippedGreeting.split(/[.!?\r\n]/)[0].trim() || strippedGreeting;
     const words = firstSentence.split(/\s+/).slice(0, 6);
     const candidate = words.join(" ");
-    return candidate.length > 44 ? `${candidate.slice(0, 41).trim()}...` : (candidate || "Untitled project");
+    const titled = candidate ? candidate.charAt(0).toUpperCase() + candidate.slice(1) : "";
+    return titled.length > 44 ? `${titled.slice(0, 41).trim()}...` : (titled || "Untitled project");
   }
 
   // --- Dictionary & Guest Draft Storage ---
@@ -376,7 +447,185 @@
     }
   }
 
+  // --- Phase 4: Term Help Preferences & Share Link Browser Cache ---
+  function normalizeTermLevel(lvl) {
+    const v = String(lvl || "beginner").toLowerCase();
+    if (v === "intermediate" || v === "detailed") return "intermediate";
+    if (v === "confident" || v === "concise") return "confident";
+    return "beginner";
+  }
+
+  function loadTermPrefs() {
+    if (appState.user) {
+      appState.termLevel = normalizeTermLevel(appState.user.explanation_level);
+      appState.knownTerms = Array.isArray(appState.user.known_terms) ? appState.user.known_terms.slice() : [];
+      return;
+    }
+    try {
+      const raw = localStorage.getItem(TERM_PREFS_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      appState.termLevel = normalizeTermLevel(parsed.level);
+      appState.knownTerms = Array.isArray(parsed.knownTerms) ? parsed.knownTerms : [];
+    } catch (_err) {
+      appState.termLevel = "beginner";
+      appState.knownTerms = [];
+    }
+  }
+
+  async function persistTermPrefs() {
+    if (appState.user) {
+      const { res, data } = await apiFetch("/api/terms/preferences", {
+        method: "POST",
+        body: JSON.stringify({
+          explanation_level: appState.termLevel,
+          known_terms: appState.knownTerms
+        })
+      });
+      if (res.ok && data.user) {
+        appState.user = data.user;
+      }
+      return;
+    }
+    try {
+      localStorage.setItem(
+        TERM_PREFS_KEY,
+        JSON.stringify({
+          level: appState.termLevel,
+          knownTerms: appState.knownTerms
+        })
+      );
+    } catch (_err) {
+      // Ignore
+    }
+  }
+
+  function loadShareCache() {
+    try {
+      const raw = localStorage.getItem(SHARE_CACHE_KEY);
+      appState.shareUrlCache = raw ? JSON.parse(raw) : {};
+    } catch (_err) {
+      appState.shareUrlCache = {};
+    }
+  }
+
+  function saveShareCache() {
+    try {
+      localStorage.setItem(SHARE_CACHE_KEY, JSON.stringify(appState.shareUrlCache || {}));
+    } catch (_err) {
+      // Ignore
+    }
+  }
+
+  function getShareCacheKey() {
+    return appState.user && appState.currentProjectId ? `proj:${appState.currentProjectId}` : "guest";
+  }
+
+  // --- Phase 4: Version Snapshot & Post-Approval Edit Detection ---
+  function snapshotForDiffLocal(b) {
+    if (!b) return {};
+    return {
+      summary: String(b.summary || "").trim(),
+      confirmed: (b.confirmed || []).map((c) => ({
+        id: String(c.id || ""),
+        requirement: String(c.requirement || "").trim()
+      })),
+      unclear: (b.unclear || []).map((u) => ({
+        id: String(u.id || ""),
+        requirement: String(u.requirement || "").trim(),
+        answer: String(u.answer || "").trim()
+      })),
+      missing: (b.missing || []).map((m) => ({
+        id: String(m.id || ""),
+        topic: String(m.topic || "").trim(),
+        question: String(m.question || "").trim(),
+        answer: String(m.answer || "").trim()
+      })),
+      dependencies: (b.dependencies || [])
+        .filter((d) => d.status === "accepted")
+        .map((d) => ({ id: String(d.id || ""), supporting_feature: String(d.supporting_feature || "").trim(), status: "accepted" })),
+      questions: (b.questions || []).map((q) => ({
+        id: String(q.id || ""),
+        text: String(q.text || "").trim(),
+        answer: String(q.answer || "").trim()
+      }))
+    };
+  }
+
+  function computeBriefDiffLocal(oldSnap, nextBrief) {
+    if (!oldSnap || typeof oldSnap !== "object") return [];
+    const cur = snapshotForDiffLocal(nextBrief);
+    const changes = [];
+    if ((oldSnap.summary || "") !== (cur.summary || "")) changes.push("Updated project overview");
+
+    const oldConf = (oldSnap.confirmed || []).map((c) => c.requirement).filter(Boolean);
+    const newConf = (cur.confirmed || []).map((c) => c.requirement).filter(Boolean);
+    newConf.filter((r) => !oldConf.includes(r)).slice(0, 3).forEach((r) => changes.push(`Added confirmed scope: ${r.slice(0, 70)}`));
+    oldConf.filter((r) => !newConf.includes(r)).slice(0, 2).forEach((r) => changes.push(`Removed confirmed scope: ${r.slice(0, 70)}`));
+
+    if (JSON.stringify(oldSnap.unclear || []) !== JSON.stringify(cur.unclear || [])) changes.push("Updated unclear items or clarifications");
+    if (JSON.stringify(oldSnap.missing || []) !== JSON.stringify(cur.missing || [])) changes.push("Updated missing project details");
+    if (JSON.stringify(oldSnap.dependencies || []) !== JSON.stringify(cur.dependencies || [])) changes.push("Changed accepted supporting dependencies");
+    if (JSON.stringify(oldSnap.questions || []) !== JSON.stringify(cur.questions || [])) changes.push("Updated client questions");
+    return changes;
+  }
+
+  function getReviewState() {
+    if (!appState.brief) {
+      return { version: 1, status: "Draft", locked: false, history: [], changes_since_approved: [] };
+    }
+    if (!appState.brief.review_state || typeof appState.brief.review_state !== "object") {
+      appState.brief.review_state = {
+        version: 1,
+        status: "Draft",
+        locked: false,
+        needs_reapproval: false,
+        changes_since_approved: [],
+        history: []
+      };
+    }
+    return appState.brief.review_state;
+  }
+
+  function checkPostApprovalEdit() {
+    if (!appState.brief) return;
+    const rs = getReviewState();
+    if (rs.status === "Approved" && rs.locked) {
+      const snap = rs.approved_snapshot || snapshotForDiffLocal(appState.brief);
+      const diffs = computeBriefDiffLocal(snap, appState.brief);
+      if (diffs.length > 0) {
+        const prevVer = Number(rs.version) || 1;
+        const nextVer = prevVer + 1;
+        const history = Array.isArray(rs.history) ? rs.history.slice() : [];
+        history.push({
+          status: "Draft",
+          version: nextVer,
+          actor: "Builder",
+          note: `Edited after v${prevVer} approval — new client approval required.`,
+          at: new Date().toISOString()
+        });
+        appState.brief.review_state = {
+          version: nextVer,
+          status: "Draft",
+          locked: false,
+          needs_reapproval: true,
+          previous_approved_version: prevVer,
+          approved_snapshot: snap,
+          changes_since_approved: diffs,
+          history,
+          active_share_id: rs.active_share_id || (appState.activeShare && appState.activeShare.id) || null
+        };
+        renderReviewStatusHeader();
+        showToast(`Version ${prevVer} was locked — created Version ${nextVer} for re-approval.`);
+      }
+    } else if (rs.needs_reapproval && rs.approved_snapshot) {
+      rs.changes_since_approved = computeBriefDiffLocal(rs.approved_snapshot, appState.brief);
+      renderReviewStatusHeader();
+    }
+  }
+
   function scheduleAutosave() {
+    checkPostApprovalEdit();
+    scheduleTermsRefresh();
     if (!appState.user) {
       saveGuestDraft();
       return;
@@ -592,12 +841,19 @@
     if (name !== "landing") {
       if (heroDeskController) heroDeskController.pause();
     }
+    if (name !== "project") {
+      stopSharePolling();
+      closeTermCard();
+    }
 
     renderTopbar();
     window.scrollTo({ top: 0, behavior: "auto" });
 
     if (name === "project") {
       renderProjectStep();
+      scheduleTermsRefresh();
+      loadActiveShare();
+      startSharePolling();
     } else if (name === "landing") {
       initHeroDesk();
     }
@@ -647,10 +903,16 @@
       const engine = (appState.brief.meta && appState.brief.meta.engine) || "rules";
       els.engineBadge.textContent = engine === "llm" ? "LLM + verified" : "Rule engine";
       els.engineBadge.hidden = false;
+      els.btnOpenShare.hidden = false;
     } else {
       els.engineBadge.hidden = true;
+      els.btnOpenShare.hidden = true;
     }
 
+    const hasAnyText = Boolean((appState.originalText || "").trim() || hasBrief);
+    els.btnOpenTerms.hidden = !hasAnyText;
+
+    renderReviewStatusHeader();
     els.staleBanner.hidden = !(isMessageStale() && curIdx >= 2);
   }
 
@@ -1480,6 +1742,7 @@
       return;
     }
     appState.user = data.user;
+    loadTermPrefs();
     await openDashboard();
   }
 
@@ -1496,6 +1759,9 @@
 
   async function loadProjects(query = "") {
     els.dashboardError.hidden = true;
+    if (appState.projects.length === 0) {
+      els.dashboardList.innerHTML = `<div class="empty"><strong>Loading projects&hellip;</strong><span>Fetching your saved briefs.</span></div>`;
+    }
     const qs = query ? `?q=${encodeURIComponent(query)}` : "";
     const { res, data } = await apiFetch(`/api/projects${qs}`);
     if (!res.ok) {
@@ -1630,6 +1896,8 @@
     appState.checkIssues = [];
     appState.ignoredIssueKeys = [];
     appState.checkUndoStack = [];
+    appState.activeShare = null;
+    loadTermPrefs();
 
     if (appState.brief) {
       recomputeReadinessLocal();
@@ -1659,6 +1927,8 @@
     appState.queuedClientQuestions = [];
     appState.selectedIssueIdx = -1;
     appState.reviewFilter = "all";
+    appState.projectTerms = [];
+    appState.activeShare = null;
     appState.step = "message";
   }
 
@@ -2122,6 +2392,7 @@
       }
 
       els.processing.hidden = true;
+      await fetchProjectTerms();
       announce("Analysis complete. Showing Step 3 Review.");
       goToStep("review", true);
     } catch (_err) {
@@ -2190,13 +2461,13 @@
     els.btnViewCorrected.setAttribute("aria-pressed", showingCorrected ? "true" : "false");
 
     if (showingCorrected) {
-      container.textContent = appState.originalText || "";
+      appendTextWithTermHighlights(container, appState.originalText || "");
       return;
     }
 
     const text = appState.rawOriginalText || appState.originalText || "";
     if (!text || !appState.brief) {
-      container.textContent = text;
+      appendTextWithTermHighlights(container, text);
       return;
     }
 
@@ -2223,19 +2494,21 @@
     const frag = document.createDocumentFragment();
     let cursor = 0;
     spans.forEach((span) => {
-      if (span.start > cursor) frag.appendChild(document.createTextNode(text.slice(cursor, span.start)));
+      if (span.start > cursor) appendTextWithTermHighlights(frag, text.slice(cursor, span.start));
       const mark = document.createElement("mark");
       mark.className = `qmark qmark-${span.kind}`;
       mark.dataset.itemId = span.id;
       mark.tabIndex = 0;
-      mark.textContent = text.slice(span.start, span.end);
+      appendTextWithTermHighlights(mark, text.slice(span.start, span.end));
       mark.addEventListener("mouseenter", () => setLinkedHighlight(span.id));
       mark.addEventListener("mouseleave", () => setLinkedHighlight(null));
-      mark.addEventListener("click", () => {
+      mark.addEventListener("click", (ev) => {
+        if (ev.target && ev.target.closest && ev.target.closest(".term-inline")) return;
         if (appState.reviewFilter !== "all" && appState.reviewFilter !== span.kind) setReviewFilter("all");
         setLinkedHighlight(span.id, "from-quote");
       });
       mark.addEventListener("keydown", (e) => {
+        if (e.target && e.target.closest && e.target.closest(".term-inline")) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           if (appState.reviewFilter !== "all" && appState.reviewFilter !== span.kind) setReviewFilter("all");
@@ -2245,7 +2518,7 @@
       frag.appendChild(mark);
       cursor = span.end;
     });
-    if (cursor < text.length) frag.appendChild(document.createTextNode(text.slice(cursor)));
+    if (cursor < text.length) appendTextWithTermHighlights(frag, text.slice(cursor));
     container.appendChild(frag);
   }
 
@@ -2421,6 +2694,9 @@
           card.appendChild(ql);
         }
 
+        const termRow = buildCardTermChips([item.requirement, item.quote]);
+        if (termRow) card.appendChild(termRow);
+
         card.addEventListener("mouseenter", () => setLinkedHighlight(item.id));
         card.addEventListener("mouseleave", () => setLinkedHighlight(null));
         els.listConfirmed.appendChild(card);
@@ -2502,6 +2778,9 @@
           renderStepFooter();
         }, { isAnswer: true, placeholder: "Record client's clarification..." }));
 
+        const termRow = buildCardTermChips([item.requirement, item.reason, item.quote]);
+        if (termRow) card.appendChild(termRow);
+
         card.addEventListener("mouseenter", () => setLinkedHighlight(item.id));
         card.addEventListener("mouseleave", () => setLinkedHighlight(null));
         els.listUnclear.appendChild(card);
@@ -2570,6 +2849,9 @@
           recomputeReadinessLocal();
           renderStepFooter();
         }, { isAnswer: true, placeholder: "Record client's decision..." }));
+
+        const termRow = buildCardTermChips([item.topic, item.why_it_matters]);
+        if (termRow) card.appendChild(termRow);
 
         els.listMissing.appendChild(card);
       });
@@ -2792,6 +3074,8 @@
 
         acts.append(btnAcc, btnAsk, btnDis);
         card.append(head, title, reason, acts);
+        const depTerms = buildCardTermChips([dep.supporting_feature, dep.reason, dep.feature]);
+        if (depTerms) card.appendChild(depTerms);
         els.listDependencies.appendChild(card);
       });
     }
@@ -2923,6 +3207,12 @@
 
         row.append(cb, field, btnDel);
         els.listChecklist.appendChild(row);
+        const chkTerms = buildCardTermChips([item.task]);
+        if (chkTerms) {
+          chkTerms.style.gridColumn = "2 / -1";
+          chkTerms.style.marginTop = "2px";
+          row.appendChild(chkTerms);
+        }
       });
     }
   }
@@ -3007,7 +3297,7 @@
       const ul = document.createElement("ul");
       items.forEach((c) => {
         const li = document.createElement("li");
-        li.appendChild(document.createTextNode(c.requirement));
+        appendTextWithTermHighlights(li, c.requirement);
         if (c.quote) {
           const q = document.createElement("span");
           q.className = "doc-quote";
@@ -3069,7 +3359,7 @@
       const ul = document.createElement("ul");
       accepted.forEach((d) => {
         const li = document.createElement("li");
-        li.textContent = `${d.supporting_feature} (supports ${d.feature})`;
+        appendTextWithTermHighlights(li, `${d.supporting_feature} (supports ${d.feature})`);
         ul.appendChild(li);
       });
       sec.appendChild(ul);
@@ -3088,7 +3378,7 @@
       const ul = document.createElement("ul");
       chks.forEach((c) => {
         const li = document.createElement("li");
-        li.textContent = `${appState.checkedIds.includes(c.id) ? "[x]" : "[ ]"} ${c.task}`;
+        appendTextWithTermHighlights(li, `${appState.checkedIds.includes(c.id) ? "[x]" : "[ ]"} ${c.task}`);
         ul.appendChild(li);
       });
       sec.appendChild(ul);
@@ -3107,7 +3397,7 @@
       const ol = document.createElement("ol");
       qs.forEach((q) => {
         const li = document.createElement("li");
-        li.appendChild(document.createTextNode(q.text));
+        appendTextWithTermHighlights(li, q.text);
         if ((q.answer || "").trim()) {
           const ans = document.createElement("div");
           ans.className = "doc-answer";
@@ -3118,6 +3408,8 @@
       });
       sec.appendChild(ol);
     });
+
+    renderReviewStatusHeader();
   }
 
   // --- Exports ---
@@ -3203,6 +3495,872 @@
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
     showToast(`Downloaded ${slug}.md`);
+  }
+
+  // =========================================================================
+  // Phase 4 Part A: Personalised Technical Term Help (Local Glossary + Prefs)
+  // =========================================================================
+  function scheduleTermsRefresh() {
+    if (termsDebounceTimer) clearTimeout(termsDebounceTimer);
+    termsDebounceTimer = setTimeout(() => {
+      fetchProjectTerms();
+    }, 360);
+  }
+
+  async function fetchProjectTerms() {
+    const text = appState.rawOriginalText || appState.originalText || (els.textarea && els.textarea.value) || "";
+    if (!text.trim() && !appState.brief) {
+      appState.projectTerms = [];
+      updateTermsHeaderUI();
+      return;
+    }
+    try {
+      const { res, data } = await apiFetch("/api/terms", {
+        method: "POST",
+        body: JSON.stringify({
+          text,
+          brief: appState.brief,
+          level: appState.termLevel,
+          known_terms: appState.knownTerms
+        })
+      });
+      if (!res.ok) return;
+      appState.projectTerms = Array.isArray(data.terms) ? data.terms : [];
+      if (data.level) appState.termLevel = data.level;
+      if (data.glossary_size) appState.glossarySize = data.glossary_size;
+      updateTermsHeaderUI();
+      if (!els.termsDrawer.hidden) renderTermsDrawerList();
+      if (appState.step === "review") renderOriginalWithHighlights();
+    } catch (_err) {
+      // Offline/non-fatal
+    }
+  }
+
+  function updateTermsHeaderUI() {
+    const terms = appState.projectTerms || [];
+    const activeCount = terms.filter((t) => t.auto_mark).length;
+    els.termsCountBadge.textContent = String(activeCount || terms.length);
+    if (els.glossaryTotalCount) els.glossaryTotalCount.textContent = String(appState.glossarySize || 87);
+    document.querySelectorAll("[data-term-level]").forEach((btn) => {
+      btn.setAttribute("aria-pressed", btn.dataset.termLevel === appState.termLevel ? "true" : "false");
+    });
+  }
+
+  function escapeRegExp(str) {
+    return String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  function getAutoMarkedTermMatchers() {
+    const autoTerms = (appState.projectTerms || []).filter((t) => t.auto_mark);
+    if (autoTerms.length === 0) return { regex: null, map: new Map() };
+    const formMap = new Map();
+    const forms = [];
+    autoTerms.forEach((t) => {
+      const candidates = [t.term].concat(Array.isArray(t.matched_forms) ? t.matched_forms : [], Array.isArray(t.aliases) ? t.aliases : []);
+      candidates.forEach((c) => {
+        const key = String(c || "").trim().toLowerCase();
+        if (key && !formMap.has(key)) {
+          formMap.set(key, t);
+          forms.push(c);
+        }
+      });
+    });
+    forms.sort((a, b) => b.length - a.length);
+    if (forms.length === 0) return { regex: null, map: formMap };
+    const pattern = `(?<![A-Za-z0-9])(${forms.map(escapeRegExp).join("|")})(?![A-Za-z0-9])`;
+    try {
+      return { regex: new RegExp(pattern, "gi"), map: formMap };
+    } catch (_e) {
+      return { regex: null, map: formMap };
+    }
+  }
+
+  function appendTextWithTermHighlights(parent, rawText) {
+    const text = String(rawText || "");
+    if (!text) return;
+    const { regex, map } = getAutoMarkedTermMatchers();
+    if (!regex) {
+      parent.appendChild(document.createTextNode(text));
+      return;
+    }
+    let lastIndex = 0;
+    let match;
+    while ((match = regex.exec(text)) !== null) {
+      const matchedStr = match[0];
+      const start = match.index;
+      const termObj = map.get(matchedStr.toLowerCase());
+      if (!termObj) continue;
+      if (start > lastIndex) {
+        parent.appendChild(document.createTextNode(text.slice(lastIndex, start)));
+      }
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "term-inline";
+      btn.textContent = matchedStr;
+      btn.setAttribute("aria-label", `Explain technical term: ${termObj.term}`);
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        openTermCard(termObj, btn);
+      });
+      parent.appendChild(btn);
+      lastIndex = start + matchedStr.length;
+    }
+    if (lastIndex < text.length) {
+      parent.appendChild(document.createTextNode(text.slice(lastIndex)));
+    }
+  }
+
+  function buildCardTermChips(textList) {
+    const blob = (textList || []).filter(Boolean).join(" \n ");
+    if (!blob.trim()) return null;
+    const autoTerms = (appState.projectTerms || []).filter((t) => t.auto_mark);
+    if (autoTerms.length === 0) return null;
+
+    const hits = [];
+    autoTerms.forEach((t) => {
+      const candidates = [t.term].concat(Array.isArray(t.matched_forms) ? t.matched_forms : [], Array.isArray(t.aliases) ? t.aliases : []);
+      for (const c of candidates) {
+        if (!c) continue;
+        const re = new RegExp(`(?:^|[^A-Za-z0-9])${escapeRegExp(c)}(?![A-Za-z0-9])`, "i");
+        if (re.test(blob)) {
+          hits.push(t);
+          break;
+        }
+      }
+    });
+    if (hits.length === 0) return null;
+
+    const row = document.createElement("div");
+    row.className = "term-chips-row no-print";
+    const lbl = document.createElement("span");
+    lbl.className = "term-chips-label";
+    lbl.textContent = "Terms";
+    row.appendChild(lbl);
+
+    hits.slice(0, 4).forEach((t) => {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "term-chip-btn";
+      chip.textContent = t.term;
+      chip.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        openTermCard(t, chip);
+      });
+      row.appendChild(chip);
+    });
+    return row;
+  }
+
+  function positionTermCard(anchorEl) {
+    const card = els.termCard;
+    if (window.innerWidth <= 640 || !anchorEl) {
+      card.style.top = "";
+      card.style.left = "";
+      return;
+    }
+    const rect = anchorEl.getBoundingClientRect();
+    const cardW = 356;
+    const cardH = card.offsetHeight || 270;
+    let top = rect.bottom + 8;
+    if (top + cardH > window.innerHeight - 16) {
+      top = Math.max(12, rect.top - cardH - 8);
+    }
+    const left = Math.max(12, Math.min(rect.left, window.innerWidth - cardW - 16));
+    card.style.top = `${top}px`;
+    card.style.left = `${left}px`;
+  }
+
+  function populateTermCard(termObj) {
+    const lvl = appState.termLevel || "beginner";
+    const levelLabels = { beginner: "Beginner", intermediate: "Intermediate", confident: "Confident" };
+    els.termCardTitle.textContent = termObj.term;
+    els.termCardLevel.textContent = levelLabels[lvl] || "Beginner";
+    els.termCardSkillTag.hidden = !termObj.is_user_skill;
+    els.termCardPlain.textContent = (termObj.plain && termObj.plain[lvl]) || termObj.active_explanation || "";
+
+    if (termObj.ai_written && termObj.ai_context) {
+      els.termCardWhy.textContent = termObj.ai_context;
+      els.termCardAiBadge.hidden = false;
+    } else {
+      els.termCardWhy.textContent = termObj.why_it_matters || "";
+      els.termCardAiBadge.hidden = true;
+    }
+
+    els.termCardQuestion.textContent = termObj.client_question || "";
+    els.btnTermSimpler.disabled = lvl === "beginner";
+    els.btnTermSimpler.textContent = lvl === "beginner" ? "Simplest level" : "Explain simpler";
+    els.btnTermKnow.textContent = termObj.is_known ? "Known" : "I know this";
+    els.btnTermKnow.disabled = Boolean(termObj.is_known);
+  }
+
+  function openTermCard(termObj, anchorEl = null) {
+    appState.activeTermObj = termObj;
+    appState.activeTermAnchor = anchorEl;
+    populateTermCard(termObj);
+    els.termCard.hidden = false;
+    positionTermCard(anchorEl);
+  }
+
+  function closeTermCard() {
+    els.termCard.hidden = true;
+    appState.activeTermObj = null;
+    appState.activeTermAnchor = null;
+  }
+
+  async function handleExplainSimpler() {
+    const order = ["confident", "intermediate", "beginner"];
+    const idx = order.indexOf(appState.termLevel);
+    if (idx === -1 || idx >= order.length - 1) return;
+    appState.termLevel = order[idx + 1];
+    updateTermsHeaderUI();
+    if (appState.activeTermObj) populateTermCard(appState.activeTermObj);
+    if (!els.termsDrawer.hidden) renderTermsDrawerList();
+    await persistTermPrefs();
+    showToast(`Switched explanations to ${appState.termLevel}.`);
+  }
+
+  async function handleMarkTermKnown(termName) {
+    const target = String(termName || (appState.activeTermObj && appState.activeTermObj.term) || "").trim();
+    if (!target) return;
+    if (!appState.knownTerms.some((k) => k.toLowerCase() === target.toLowerCase())) {
+      appState.knownTerms.push(target);
+    }
+    (appState.projectTerms || []).forEach((t) => {
+      if (t.term.toLowerCase() === target.toLowerCase()) {
+        t.is_known = true;
+        t.auto_mark = false;
+      }
+    });
+    closeTermCard();
+    updateTermsHeaderUI();
+    renderProjectStep(false);
+    if (!els.termsDrawer.hidden) renderTermsDrawerList();
+    await persistTermPrefs();
+
+    showToast(`Got it — won't highlight "${target}".`, async () => {
+      appState.knownTerms = appState.knownTerms.filter((k) => k.toLowerCase() !== target.toLowerCase());
+      await persistTermPrefs();
+      await fetchProjectTerms();
+      renderProjectStep(false);
+      showToast(`Restored highlights for "${target}".`);
+    });
+  }
+
+  function openTermsDrawer(triggerEl = null) {
+    drawerReturnFocusEl = triggerEl || document.activeElement;
+    closeTermCard();
+    updateTermsHeaderUI();
+    renderTermsDrawerList();
+    els.termsDrawer.hidden = false;
+    document.body.style.overflow = "hidden";
+    setTimeout(() => els.btnTermsClose.focus(), 40);
+  }
+
+  function closeTermsDrawer() {
+    if (els.termsDrawer.hidden) return;
+    els.termsDrawer.hidden = true;
+    document.body.style.overflow = "";
+    if (drawerReturnFocusEl && typeof drawerReturnFocusEl.focus === "function") {
+      drawerReturnFocusEl.focus();
+    }
+    drawerReturnFocusEl = null;
+  }
+
+  function renderTermsDrawerList() {
+    const list = els.termsDrawerList;
+    list.innerHTML = "";
+    const showAll = Boolean(els.chkShowKnownTerms.checked);
+    const terms = (appState.projectTerms || []).filter((t) => showAll || t.auto_mark);
+
+    if (terms.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "empty";
+      const st = document.createElement("strong");
+      st.textContent = (appState.projectTerms || []).length > 0
+        ? "All detected terms match your skills or known list"
+        : "No technical terms detected yet";
+      const sp = document.createElement("span");
+      sp.textContent = (appState.projectTerms || []).length > 0
+        ? "Tick the box above to view terms from your own skills on request."
+        : "Paste or analyse a project request to see plain-language explanations.";
+      empty.append(st, sp);
+      list.appendChild(empty);
+      return;
+    }
+
+    const lvl = appState.termLevel || "beginner";
+    terms.forEach((t) => {
+      const item = document.createElement("article");
+      item.className = `drawer-term-item${!t.auto_mark ? " is-muted-term" : ""}`;
+
+      const head = document.createElement("div");
+      head.className = "card-head";
+      const badges = document.createElement("div");
+      badges.className = "card-badges";
+      const title = document.createElement("strong");
+      title.textContent = t.term;
+      badges.appendChild(title);
+      if (t.is_user_skill) {
+        const sk = document.createElement("span");
+        sk.className = "tag";
+        sk.textContent = "In your skills";
+        badges.appendChild(sk);
+      } else if (t.is_known) {
+        const kn = document.createElement("span");
+        kn.className = "tag";
+        kn.textContent = "Known";
+        badges.appendChild(kn);
+      }
+
+      const acts = document.createElement("div");
+      acts.className = "card-actions";
+      if (t.is_known) {
+        const bRestore = document.createElement("button");
+        bRestore.type = "button";
+        bRestore.className = "act-btn";
+        bRestore.textContent = "Highlight again";
+        bRestore.addEventListener("click", async () => {
+          appState.knownTerms = appState.knownTerms.filter((k) => k.toLowerCase() !== t.term.toLowerCase());
+          await persistTermPrefs();
+          await fetchProjectTerms();
+          renderProjectStep(false);
+          renderTermsDrawerList();
+        });
+        acts.appendChild(bRestore);
+      } else if (!t.is_user_skill) {
+        const bKnow = document.createElement("button");
+        bKnow.type = "button";
+        bKnow.className = "act-btn";
+        bKnow.textContent = "I know this";
+        bKnow.addEventListener("click", () => handleMarkTermKnown(t.term));
+        acts.appendChild(bKnow);
+      }
+      head.append(badges, acts);
+
+      const plain = document.createElement("p");
+      plain.className = "term-card-copy";
+      plain.textContent = (t.plain && t.plain[lvl]) || t.active_explanation || "";
+
+      const why = document.createElement("p");
+      why.className = "muted small";
+      why.textContent = `Why it matters: ${(t.ai_written && t.ai_context) ? `${t.ai_context} (AI-written)` : t.why_it_matters}`;
+
+      const foot = document.createElement("div");
+      foot.className = "card-actions";
+      const bAsk = document.createElement("button");
+      bAsk.type = "button";
+      bAsk.className = "act-btn";
+      bAsk.textContent = "+ Ask client";
+      bAsk.addEventListener("click", () => addGlossaryQuestionToBrief(t));
+      foot.appendChild(bAsk);
+
+      item.append(head, plain, why, foot);
+      list.appendChild(item);
+    });
+  }
+
+  function addGlossaryQuestionToBrief(termObj) {
+    if (!termObj || !termObj.client_question) return;
+    const qText = termObj.client_question;
+    if (appState.brief && Array.isArray(appState.brief.questions)) {
+      if (appState.brief.questions.some((q) => q.text.toLowerCase() === qText.toLowerCase())) {
+        showToast("Question is already in your client list.");
+        return;
+      }
+      appState.brief.questions.push({
+        id: `q-term-${Date.now().toString(36)}`,
+        text: qText,
+        priority: "medium",
+        linked_item_id: ""
+      });
+      scheduleAutosave();
+      if (appState.step === "questions" || appState.step === "brief") renderProjectStep(false);
+      else renderStepFooter();
+      showToast(`Added "${termObj.term}" question to client questions.`);
+    } else {
+      if (!appState.queuedClientQuestions.includes(qText)) {
+        appState.queuedClientQuestions.push(qText);
+      }
+      showToast("Queued question for your brief.");
+    }
+  }
+
+  // =========================================================================
+  // Phase 4 Part B: Private Client Review Link, Replies Inbox & Versioning
+  // =========================================================================
+  function renderReviewStatusHeader() {
+    if (!appState.brief) {
+      els.projectReviewPill.textContent = "Draft · v1";
+      els.projectReviewPill.className = "pill pill-neutral";
+      els.versionBanner.hidden = true;
+      els.sharePendingBadge.hidden = true;
+      return;
+    }
+
+    const rs = getReviewState();
+    const share = appState.activeShare;
+    const ver = Number(rs.version || (share && share.version) || 1);
+    const status = rs.status || (share && !share.revoked ? share.status : "Draft") || "Draft";
+
+    const pillTone = status === "Approved"
+      ? "pill-green"
+      : (status === "Changes requested" || rs.needs_reapproval ? "pill-amber" : "pill-neutral");
+
+    els.projectReviewPill.className = `pill ${pillTone}`;
+    els.projectReviewPill.textContent = `${status} · v${ver}`;
+
+    if (els.briefSharePill) {
+      els.briefSharePill.className = `pill ${pillTone}`;
+      els.briefSharePill.textContent = `${status} · v${ver}`;
+    }
+
+    const pendingCount = share && !share.revoked ? Number(share.pending_replies_count || 0) : 0;
+    if (pendingCount > 0) {
+      els.sharePendingBadge.textContent = String(pendingCount);
+      els.sharePendingBadge.hidden = false;
+    } else {
+      els.sharePendingBadge.hidden = true;
+    }
+
+    // Approval lock or post-approval diff banner
+    if (status === "Approved" && rs.locked) {
+      els.versionBanner.className = "banner version-banner no-print";
+      els.versionBannerPill.className = "pill pill-green";
+      els.versionBannerPill.textContent = `Approved · v${ver} locked`;
+      els.versionBannerTitle.textContent = rs.approved_by
+        ? `Version ${ver} was approved by ${rs.approved_by}.`
+        : `Version ${ver} is approved and locked.`;
+      els.versionBannerSub.textContent = "Any edit to this brief automatically creates a new version and asks for client approval again.";
+      els.versionDiffList.hidden = true;
+      els.btnVersionShare.hidden = true;
+      els.versionBanner.hidden = false;
+    } else if (rs.needs_reapproval) {
+      const prevV = rs.previous_approved_version || Math.max(1, ver - 1);
+      els.versionBanner.className = "banner version-banner is-changed no-print";
+      els.versionBannerPill.className = "pill pill-amber";
+      els.versionBannerPill.textContent = `Version ${ver} · Needs approval`;
+      els.versionBannerTitle.textContent = `Edited after Version ${prevV} approval — client approval needed for Version ${ver}.`;
+      els.versionBannerSub.textContent = "Changes recorded since the approved version:";
+      const diffs = Array.isArray(rs.changes_since_approved) ? rs.changes_since_approved : [];
+      els.versionDiffList.innerHTML = "";
+      diffs.forEach((d) => {
+        const li = document.createElement("li");
+        li.textContent = d;
+        els.versionDiffList.appendChild(li);
+      });
+      els.versionDiffList.hidden = diffs.length === 0;
+      els.btnVersionShare.textContent = `Send v${ver} for approval`;
+      els.btnVersionShare.hidden = false;
+      els.versionBanner.hidden = false;
+    } else {
+      els.versionBanner.hidden = true;
+    }
+  }
+
+  function getShareAuthHeaders() {
+    const cache = (appState.shareUrlCache || {})[getShareCacheKey()];
+    if (!appState.user && cache && cache.manageKey) {
+      return { "X-Share-Manage-Key": cache.manageKey };
+    }
+    return {};
+  }
+
+  async function loadActiveShare(silent = true) {
+    if (!appState.brief) return;
+    const prevPending = appState.activeShare ? Number(appState.activeShare.pending_replies_count || 0) : 0;
+    const prevStatus = appState.activeShare ? appState.activeShare.status : "";
+
+    try {
+      let shareData = null;
+      if (appState.user && appState.currentProjectId) {
+        const { res, data } = await apiFetch(`/api/projects/${appState.currentProjectId}/share`);
+        if (res.ok) shareData = data.share;
+      } else {
+        const cache = (appState.shareUrlCache || {})[getShareCacheKey()];
+        if (cache && cache.shareId && cache.manageKey) {
+          const { res, data } = await apiFetch(`/api/shares/${cache.shareId}`, {
+            headers: getShareAuthHeaders()
+          });
+          if (res.ok) shareData = data.share;
+        }
+      }
+
+      appState.activeShare = shareData;
+      if (shareData && !shareData.revoked) {
+        const rs = getReviewState();
+        // Sync client decision (Approved / Changes requested) when share version matches current brief version
+        if (Number(shareData.version) === Number(rs.version || 1) && !rs.needs_reapproval) {
+          if (shareData.status === "Approved" && rs.status !== "Approved") {
+            rs.status = "Approved";
+            rs.locked = true;
+            rs.approved_by = shareData.approved_by || "Client";
+            rs.approved_at = shareData.approved_at;
+            rs.approved_snapshot = snapshotForDiffLocal(appState.brief);
+            rs.history = shareData.history || rs.history;
+            if (!appState.user) saveGuestDraft();
+          } else if (shareData.status === "Changes requested" && rs.status !== "Changes requested") {
+            rs.status = "Changes requested";
+            rs.locked = false;
+            rs.history = shareData.history || rs.history;
+            if (!appState.user) saveGuestDraft();
+          } else if (shareData.status === "Sent" && rs.status === "Draft") {
+            rs.status = "Sent";
+            rs.history = shareData.history || rs.history;
+          }
+        }
+
+        const nextPending = Number(shareData.pending_replies_count || 0);
+        if (prevStatus && shareData.status !== prevStatus) {
+          showToast(
+            shareData.status === "Approved"
+              ? `Brief approved by ${shareData.approved_by || "client"}!`
+              : `Client updated status: ${shareData.status}`
+          );
+        } else if (nextPending > prevPending && prevPending >= 0 && !silent) {
+          showToast(`Received ${nextPending - prevPending} new client ${nextPending - prevPending === 1 ? "reply" : "replies"}.`);
+        }
+      }
+
+      renderReviewStatusHeader();
+      if (!els.shareDrawer.hidden) renderShareDrawer();
+    } catch (_err) {
+      // Non-fatal polling error
+    }
+  }
+
+  function startSharePolling() {
+    stopSharePolling();
+    sharePollTimer = setInterval(() => {
+      if (document.hidden || appState.screen !== "project" || !appState.brief) return;
+      const cache = (appState.shareUrlCache || {})[getShareCacheKey()];
+      if ((appState.user && appState.currentProjectId) || (cache && cache.shareId)) {
+        loadActiveShare(false);
+      }
+    }, 5500);
+  }
+
+  function stopSharePolling() {
+    if (sharePollTimer) {
+      clearInterval(sharePollTimer);
+      sharePollTimer = null;
+    }
+  }
+
+  function openShareDrawer(triggerEl = null) {
+    drawerReturnFocusEl = triggerEl || document.activeElement;
+    closeTermCard();
+    els.shareError.hidden = true;
+    renderShareDrawer();
+    els.shareDrawer.hidden = false;
+    document.body.style.overflow = "hidden";
+    loadActiveShare(true);
+    setTimeout(() => els.btnShareClose.focus(), 40);
+  }
+
+  function closeShareDrawer() {
+    if (els.shareDrawer.hidden) return;
+    els.shareDrawer.hidden = true;
+    document.body.style.overflow = "";
+    if (drawerReturnFocusEl && typeof drawerReturnFocusEl.focus === "function") {
+      drawerReturnFocusEl.focus();
+    }
+    drawerReturnFocusEl = null;
+  }
+
+  function renderShareDrawer() {
+    const rs = getReviewState();
+    const share = appState.activeShare;
+    const isActiveLink = Boolean(share && !share.revoked && !share.is_expired);
+    const curVer = Number(rs.version || (share && share.version) || 1);
+    const curStatus = rs.status || (isActiveLink ? share.status : "Draft") || "Draft";
+
+    const pillTone = curStatus === "Approved"
+      ? "pill-green"
+      : (curStatus === "Changes requested" ? "pill-amber" : "pill-neutral");
+    els.shareStatusPill.className = `pill ${pillTone}`;
+    els.shareStatusPill.textContent = curStatus;
+    els.shareVersionTag.textContent = `Version ${curVer}`;
+
+    // Status rail: Draft > Sent > Changes requested > Approved
+    const stageOrder = ["Draft", "Sent", "Changes requested", "Approved"];
+    const curStageIdx = stageOrder.indexOf(curStatus);
+    els.shareStatusRail.querySelectorAll("li[data-stage]").forEach((li) => {
+      const st = li.dataset.stage;
+      const idx = stageOrder.indexOf(st);
+      li.classList.toggle("is-current", st === curStatus);
+      li.classList.toggle("is-approved", st === "Approved");
+      li.classList.toggle("is-done", idx >= 0 && idx < curStageIdx && !(st === "Changes requested" && curStatus === "Approved"));
+    });
+
+    const cache = (appState.shareUrlCache || {})[getShareCacheKey()] || {};
+    const knownUrl = (isActiveLink && cache.shareId === share.id && cache.shareUrl) ? cache.shareUrl : "";
+
+    if (isActiveLink && Number(share.version) < curVer) {
+      els.btnCreateShare.textContent = knownUrl ? `Publish Version ${curVer} to link` : `Create Version ${curVer} link`;
+    } else if (isActiveLink && knownUrl) {
+      els.btnCreateShare.textContent = "Rotate new link";
+    } else {
+      els.btnCreateShare.textContent = curVer > 1 ? `Create Version ${curVer} link` : "Create private link";
+    }
+
+    if (isActiveLink) {
+      els.shareActiveBox.hidden = false;
+      els.shareUrlInput.value = knownUrl || "(Link active — click Rotate new link to reveal a fresh URL)";
+      els.btnCopyShareUrl.disabled = !knownUrl;
+      if (knownUrl) {
+        els.linkOpenShare.href = knownUrl;
+        els.linkOpenShare.hidden = false;
+      } else {
+        els.linkOpenShare.hidden = true;
+      }
+      els.shareExpiryText.textContent = share.expires_at
+        ? `Expires ${new Date(share.expires_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`
+        : "Active";
+    } else {
+      els.shareActiveBox.hidden = true;
+    }
+
+    // Client Replies list
+    const replies = (share && Array.isArray(share.replies))
+      ? share.replies.filter((r) => r.reply_type !== "decision")
+      : [];
+    els.shareRepliesCount.textContent = String(replies.length);
+    els.shareRepliesList.innerHTML = "";
+
+    if (replies.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "empty";
+      const st = document.createElement("strong");
+      st.textContent = isActiveLink ? "Waiting for client replies" : "No client link active";
+      const sp = document.createElement("span");
+      sp.textContent = isActiveLink
+        ? "Answers and comments appear here automatically without reloading."
+        : "Create a private link above and send it to your client.";
+      empty.append(st, sp);
+      els.shareRepliesList.appendChild(empty);
+    } else {
+      replies.slice().reverse().forEach((rep) => {
+        const card = document.createElement("article");
+        const stCls = rep.builder_status === "accepted" ? " is-accepted" : (rep.builder_status === "rejected" ? " is-rejected" : "");
+        card.className = `reply-card${stCls}`;
+
+        const head = document.createElement("div");
+        head.className = "card-head";
+        const badges = document.createElement("div");
+        badges.className = "card-badges";
+        const typePill = document.createElement("span");
+        typePill.className = rep.builder_status === "accepted"
+          ? "pill pill-green"
+          : (rep.builder_status === "pending" ? "pill pill-amber" : "pill pill-neutral");
+        typePill.textContent = rep.builder_status === "accepted"
+          ? "Accepted"
+          : (rep.builder_status === "rejected" ? "Rejected" : (rep.reply_type === "answer" ? "Answer" : "Comment"));
+        const who = document.createElement("span");
+        who.className = "mono-label";
+        who.textContent = `${rep.client_name || "Client"} · v${rep.version || 1}`;
+        badges.append(typePill, who);
+        head.appendChild(badges);
+
+        const target = document.createElement("div");
+        target.className = "reply-target";
+        target.textContent = rep.target_label || (rep.reply_type === "answer" ? "Question reply" : "Brief comment");
+
+        const body = document.createElement("p");
+        body.className = "reply-body";
+        body.textContent = rep.body;
+
+        card.append(head, target, body);
+
+        if (rep.builder_status === "pending") {
+          const acts = document.createElement("div");
+          acts.className = "card-actions";
+          const bAcc = document.createElement("button");
+          bAcc.type = "button";
+          bAcc.className = "btn btn-ink btn-sm";
+          bAcc.textContent = rep.reply_type === "answer" ? "Accept answer" : "Accept note";
+          bAcc.addEventListener("click", () => handleReplyDecision(rep, "accept"));
+
+          const bRej = document.createElement("button");
+          bRej.type = "button";
+          bRej.className = "btn btn-secondary btn-sm";
+          bRej.textContent = "Reject";
+          bRej.addEventListener("click", () => handleReplyDecision(rep, "reject"));
+
+          acts.append(bAcc, bRej);
+          card.appendChild(acts);
+        }
+
+        els.shareRepliesList.appendChild(card);
+      });
+    }
+
+    // History timeline
+    const history = (share && Array.isArray(share.history) && share.history.length > 0)
+      ? share.history
+      : (rs.history || []);
+    els.shareHistoryList.innerHTML = "";
+    if (history.length === 0) {
+      const li = document.createElement("li");
+      li.className = "history-item";
+      li.textContent = "Draft · Not shared with client yet.";
+      els.shareHistoryList.appendChild(li);
+    } else {
+      history.slice().reverse().forEach((h) => {
+        const li = document.createElement("li");
+        li.className = "history-item";
+        const top = document.createElement("div");
+        top.className = "history-top";
+        const left = document.createElement("strong");
+        left.textContent = `${h.status} · v${h.version || 1}`;
+        const right = document.createElement("span");
+        right.textContent = h.at
+          ? new Date(h.at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
+          : "";
+        top.append(left, right);
+
+        const note = document.createElement("div");
+        note.textContent = `${h.actor ? `${h.actor}: ` : ""}${h.note || ""}`;
+        li.append(top, note);
+        els.shareHistoryList.appendChild(li);
+      });
+    }
+  }
+
+  async function handleCreateOrUpdateShare() {
+    if (!appState.brief) return;
+    els.shareError.hidden = true;
+    els.btnCreateShare.disabled = true;
+
+    const rs = getReviewState();
+    const share = appState.activeShare;
+    const cache = (appState.shareUrlCache || {})[getShareCacheKey()] || {};
+    const isActiveLink = Boolean(share && !share.revoked && !share.is_expired);
+    const curVer = Number(rs.version || 1);
+    const shouldReuse = Boolean(isActiveLink && cache.shareId === share.id && cache.shareUrl && Number(share.version) < curVer);
+
+    const payload = {
+      project_id: appState.user ? appState.currentProjectId : null,
+      title: appState.projectTitle,
+      brief: appState.brief,
+      version: curVer,
+      expiry_days: Number(els.shareExpiryDays.value) || 7
+    };
+    if (shouldReuse) {
+      payload.reuse_share_id = share.id;
+    }
+
+    try {
+      const { res, data } = await apiFetch("/api/shares", {
+        method: "POST",
+        headers: getShareAuthHeaders(),
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        els.shareError.textContent = data.error || "Could not create client share link.";
+        els.shareError.hidden = false;
+        return;
+      }
+
+      appState.activeShare = data.share;
+      if (data.share_url) {
+        appState.shareUrlCache[getShareCacheKey()] = {
+          shareId: data.share.id,
+          shareUrl: data.share_url,
+          manageKey: data.manage_key || cache.manageKey || ""
+        };
+        saveShareCache();
+      }
+
+      if (data.project && data.project.brief) {
+        appState.brief.review_state = data.project.brief.review_state;
+      } else {
+        appState.brief.review_state = {
+          version: data.share.version,
+          status: "Sent",
+          locked: false,
+          needs_reapproval: false,
+          approved_snapshot: rs.approved_snapshot,
+          changes_since_approved: rs.changes_since_approved || [],
+          history: data.share.history || [],
+          active_share_id: data.share.id
+        };
+        if (!appState.user) saveGuestDraft();
+      }
+
+      renderReviewStatusHeader();
+      renderShareDrawer();
+      startSharePolling();
+      showToast(shouldReuse ? `Published Version ${curVer} to client link.` : "Private client review link ready.");
+    } catch (_err) {
+      els.shareError.textContent = "Network error while creating share link.";
+      els.shareError.hidden = false;
+    } finally {
+      els.btnCreateShare.disabled = false;
+    }
+  }
+
+  async function handleRevokeShare() {
+    if (!appState.activeShare) return;
+    els.shareError.hidden = true;
+    const { res, data } = await apiFetch(`/api/shares/${appState.activeShare.id}/revoke`, {
+      method: "POST",
+      headers: getShareAuthHeaders()
+    });
+    if (!res.ok) {
+      els.shareError.textContent = data.error || "Could not revoke link.";
+      els.shareError.hidden = false;
+      return;
+    }
+    appState.activeShare = data.share;
+    renderReviewStatusHeader();
+    renderShareDrawer();
+    showToast("Client review link revoked.");
+  }
+
+  async function handleReplyDecision(reply, action) {
+    if (!appState.activeShare || !reply) return;
+    const { res, data } = await apiFetch(`/api/shares/${appState.activeShare.id}/replies/${reply.id}/decision`, {
+      method: "POST",
+      headers: getShareAuthHeaders(),
+      body: JSON.stringify({ action })
+    });
+    if (!res.ok) {
+      showToast(data.error || "Could not update reply.");
+      return;
+    }
+
+    appState.activeShare = data.share;
+    if (data.project && data.project.brief) {
+      appState.brief = data.project.brief;
+      recomputeReadinessLocal();
+    } else if (action === "accept" && appState.brief) {
+      // Guest share local sync: update answer & readiness, never auto-promoting to Confirmed
+      if (reply.reply_type === "answer" && reply.target_id) {
+        let linkedId = "";
+        (appState.brief.questions || []).forEach((q) => {
+          if (q.id === reply.target_id) {
+            q.answer = reply.body;
+            linkedId = q.linked_item_id || "";
+          }
+        });
+        syncAnswerAcrossBrief(linkedId || reply.target_id, reply.body);
+        recomputeReadinessLocal();
+      } else if (reply.reply_type === "comment") {
+        appState.brief.accepted_client_comments = appState.brief.accepted_client_comments || [];
+        appState.brief.accepted_client_comments.push({
+          id: reply.id,
+          client_name: reply.client_name,
+          target_id: reply.target_id,
+          target_label: reply.target_label,
+          body: reply.body
+        });
+      }
+      saveGuestDraft();
+    }
+
+    renderProjectStep(false);
+    renderShareDrawer();
+    showToast(action === "accept" ? "Accepted client reply and updated readiness." : "Rejected client reply.");
   }
 
   // --- Event Listeners ---
@@ -3614,6 +4772,53 @@
   els.btnDownloadMd.addEventListener("click", downloadMarkdown);
   els.btnPrintPdf.addEventListener("click", () => window.print());
 
+  // Phase 4: Term Help & Client Share Listeners
+  els.btnOpenTerms.addEventListener("click", (e) => openTermsDrawer(e.currentTarget));
+  els.btnTermsClose.addEventListener("click", closeTermsDrawer);
+  els.termsBackdrop.addEventListener("click", closeTermsDrawer);
+  els.chkShowKnownTerms.addEventListener("change", renderTermsDrawerList);
+  document.querySelectorAll("[data-term-level]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      appState.termLevel = btn.dataset.termLevel;
+      updateTermsHeaderUI();
+      if (appState.activeTermObj) populateTermCard(appState.activeTermObj);
+      renderTermsDrawerList();
+      await persistTermPrefs();
+    });
+  });
+  els.btnTermClose.addEventListener("click", closeTermCard);
+  els.btnTermSimpler.addEventListener("click", handleExplainSimpler);
+  els.btnTermKnow.addEventListener("click", () => handleMarkTermKnown());
+  els.btnTermAsk.addEventListener("click", () => {
+    if (appState.activeTermObj) {
+      addGlossaryQuestionToBrief(appState.activeTermObj);
+      closeTermCard();
+    }
+  });
+
+  els.btnOpenShare.addEventListener("click", (e) => openShareDrawer(e.currentTarget));
+  els.btnShareFromQuestions.addEventListener("click", (e) => openShareDrawer(e.currentTarget));
+  els.btnShareFromBrief.addEventListener("click", (e) => openShareDrawer(e.currentTarget));
+  els.btnVersionShare.addEventListener("click", (e) => openShareDrawer(e.currentTarget));
+  els.btnShareClose.addEventListener("click", closeShareDrawer);
+  els.shareBackdrop.addEventListener("click", closeShareDrawer);
+  els.btnCreateShare.addEventListener("click", handleCreateOrUpdateShare);
+  els.btnCopyShareUrl.addEventListener("click", () => {
+    if (els.shareUrlInput.value && !els.shareUrlInput.value.startsWith("(")) {
+      copyText(els.shareUrlInput.value, "Copied private client review link.");
+    }
+  });
+  els.btnRevokeShare.addEventListener("click", handleRevokeShare);
+  els.btnRefreshShare.addEventListener("click", () => loadActiveShare(false));
+
+  document.addEventListener("click", (e) => {
+    if (!els.termCard.hidden) {
+      if (!els.termCard.contains(e.target) && !(e.target.closest && (e.target.closest(".term-inline") || e.target.closest(".term-chip-btn")))) {
+        closeTermCard();
+      }
+    }
+  });
+
   els.toastUndo.addEventListener("click", () => {
     if (typeof undoCallback === "function") {
       const fn = undoCallback;
@@ -3644,6 +4849,12 @@
     if (e.key === "Escape") {
       if (!els.authDrawer.hidden) {
         closeAuth(true);
+      } else if (!els.termsDrawer.hidden) {
+        closeTermsDrawer();
+      } else if (!els.shareDrawer.hidden) {
+        closeShareDrawer();
+      } else if (!els.termCard.hidden) {
+        closeTermCard();
       } else if (!els.confirmModal.hidden) {
         pendingDeleteProjectId = null;
         els.confirmModal.hidden = true;
@@ -3658,13 +4869,16 @@
 
   window.addEventListener("resize", () => {
     if (!els.suggestionCard.hidden) positionSuggestionCard();
+    if (!els.termCard.hidden && appState.activeTermAnchor) positionTermCard(appState.activeTermAnchor);
   });
 
   // --- Boot ---
   async function init() {
     loadUserDictionary();
+    loadShareCache();
     const { data } = await apiFetch("/api/me");
     appState.user = data.user || null;
+    loadTermPrefs();
 
     if (appState.user) {
       if (!appState.user.onboarding_completed) {

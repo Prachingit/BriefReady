@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <title>Project Brief Review — BriefReady</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,400;0,500;0,600;1,400&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="client-review-body">
+  <a class="skip-link" href="#cr-main">Skip to brief</a>
+
+  <header class="topbar topbar-dark">
+    <div class="topbar-inner cr-topbar-inner">
+      <div class="brand" aria-label="BriefReady client review">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+            <rect x="2.5" y="2" width="13" height="14" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
+            <line x1="6" y1="2.5" x2="6" y2="15.5" stroke="currentColor" stroke-width="1.2" stroke-opacity="0.55"/>
+            <path d="M8.5 7.5L10 9L13 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="8.5" y1="12" x2="12.8" y2="12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-name">BriefReady</span>
+        <span class="cr-head-badge">Client Review</span>
+      </div>
+      <span id="cr-autosave" class="cr-autosave" aria-live="polite">Private link</span>
+    </div>
+  </header>
+
+  <main id="cr-main" class="cr-container" tabindex="-1">
+    <!-- Loading state -->
+    <section id="cr-loading" class="cr-state-card" aria-live="polite">
+      <p class="kicker">Loading brief</p>
+      <h1 class="serif-h2">Opening your project brief&hellip;</h1>
+      <p class="muted">Checking your private review link.</p>
+    </section>
+
+    <!-- Error / Expired / Revoked state -->
+    <section id="cr-error" class="cr-state-card" role="alert" hidden>
+      <span class="pill pill-red" id="cr-error-pill">Link unavailable</span>
+      <h1 class="serif-h2" id="cr-error-title">This review link is no longer active</h1>
+      <p class="muted" id="cr-error-body">Ask your project builder to send a fresh review link.</p>
+    </section>
+
+    <!-- Active Review Content -->
+    <div id="cr-content" hidden>
+      <!-- Intro Header Card -->
+      <section class="cr-hero-card" aria-labelledby="cr-title">
+        <div class="cr-meta-row">
+          <span class="pill pill-neutral" id="cr-version-pill">Version 1</span>
+          <span class="pill pill-amber" id="cr-status-pill">Awaiting review</span>
+          <span class="mono-label" id="cr-expiry-label"></span>
+        </div>
+        <h1 id="cr-title" class="cr-title">Project Brief</h1>
+        <p class="cr-intro">Please check what is included below, answer any open questions, and approve the brief or request changes. Your answers save automatically as you type.</p>
+
+        <!-- Progress bar ("3 of 6 questions answered") -->
+        <div class="cr-progress-box" id="cr-progress-box">
+          <div class="cr-progress-top">
+            <strong id="cr-progress-text">0 of 0 questions answered</strong>
+            <span class="mono-label" id="cr-progress-pct">0%</span>
+          </div>
+          <div class="cr-progress-track" aria-hidden="true">
+            <span id="cr-progress-fill" class="cr-progress-fill"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- What changed in this version (shown when version > 1) -->
+      <section id="cr-changes-box" class="cr-changes-card" aria-labelledby="cr-changes-heading" hidden>
+        <div class="cr-changes-head">
+          <span class="pill pill-amber">Updated version</span>
+          <h2 id="cr-changes-heading" class="h4">What changed since the previous version</h2>
+        </div>
+        <ul id="cr-changes-list" class="cr-changes-list"></ul>
+      </section>
+
+      <!-- Confirmation Banner after Decision -->
+      <section id="cr-confirmation" class="cr-confirm-card" role="status" aria-live="polite" hidden>
+        <span class="pill pill-green" id="cr-confirm-pill">Saved</span>
+        <h2 class="h3" id="cr-confirm-title">Thank you for reviewing</h2>
+        <p class="muted" id="cr-confirm-body"></p>
+      </section>
+
+      <!-- 1. Open Questions for the Client -->
+      <section class="cr-section" id="cr-questions-section" aria-labelledby="cr-q-heading">
+        <div class="cr-section-head">
+          <p class="kicker">Step 1</p>
+          <h2 id="cr-q-heading" class="serif-h3">Questions for you</h2>
+          <p class="muted small">Short, rough answers are fine — even one sentence helps lock the plan.</p>
+        </div>
+        <div id="cr-questions-list" class="cr-stack"></div>
+      </section>
+
+      <!-- 2. Shared Project Brief (Overview, Included Scope, Open Details) -->
+      <section class="cr-section" aria-labelledby="cr-scope-heading">
+        <div class="cr-section-head">
+          <p class="kicker">Step 2</p>
+          <h2 id="cr-scope-heading" class="serif-h3">Project summary &amp; scope</h2>
+          <p class="muted small">Tap &ldquo;Comment&rdquo; on any item if something should be worded differently.</p>
+        </div>
+
+        <article class="cr-item-card" id="cr-overview-card">
+          <div class="cr-item-top">
+            <span class="mono-label">Overview</span>
+            <button type="button" class="act-btn" id="btn-comment-overview">Comment</button>
+          </div>
+          <p id="cr-overview-text" class="cr-prose"></p>
+          <div id="cr-overview-comment-slot"></div>
+        </article>
+
+        <div class="cr-subsection">
+          <h3 class="cr-subhead"><span class="pill pill-green">Included</span> What you asked for</h3>
+          <div id="cr-confirmed-list" class="cr-stack"></div>
+        </div>
+
+        <div class="cr-subsection" id="cr-open-subsection">
+          <h3 class="cr-subhead"><span class="pill pill-amber">To confirm</span> Details still open</h3>
+          <div id="cr-open-list" class="cr-stack"></div>
+        </div>
+
+        <div class="cr-subsection" id="cr-deps-subsection" hidden>
+          <h3 class="cr-subhead"><span class="pill pill-neutral">Supporting</span> Suggested supporting features</h3>
+          <div id="cr-deps-list" class="cr-stack"></div>
+        </div>
+      </section>
+
+      <!-- 3. Sign-off (Approve or Request Changes) -->
+      <section class="cr-section cr-signoff-card" aria-labelledby="cr-signoff-heading">
+        <p class="kicker">Step 3 · Sign-off</p>
+        <h2 id="cr-signoff-heading" class="serif-h3">Approve or request changes</h2>
+        <p class="muted small">Approving locks this version of the brief. If anything changes later, a new version will be shared for your approval.</p>
+
+        <div class="cr-form">
+          <div class="field">
+            <label for="cr-client-name" class="label">Your name <span class="cr-req">(required)</span></label>
+            <input type="text" id="cr-client-name" class="input" maxlength="120" autocomplete="name" placeholder="e.g. Priya Sharma">
+            <p id="cr-name-err" class="field-err" role="alert" hidden></p>
+          </div>
+
+          <div class="field">
+            <label for="cr-overall-note" class="label">Overall note <span class="muted small">(optional)</span></label>
+            <textarea id="cr-overall-note" class="input cr-textarea" rows="3" maxlength="2000" placeholder="Anything else to add, adjust, or confirm?"></textarea>
+          </div>
+
+          <div id="cr-submit-err" class="banner banner-error" role="alert" hidden></div>
+
+          <div class="cr-decision-btns">
+            <button type="button" class="btn btn-primary btn-lg" id="btn-cr-approve">Approve brief</button>
+            <button type="button" class="btn btn-secondary btn-lg" id="btn-cr-changes">Request changes</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/static/client_review.js"></script>
+</body>
+</html>

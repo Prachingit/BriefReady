@@ -417,11 +417,11 @@
             <input type="text" id="onb-skills" class="input" placeholder="e.g. Flask, Figma, Shopify">
           </div>
           <div class="field">
-            <label for="onb-level" class="label">Preferred explanation detail</label>
+            <label for="onb-level" class="label">Explanation level for technical terms</label>
             <select id="onb-level" class="input">
-              <option value="concise">Concise (bulleted scope)</option>
-              <option value="detailed">Detailed (reasons &amp; edge cases)</option>
-              <option value="client_friendly">Plain language</option>
+              <option value="beginner">Beginner — plain everyday language</option>
+              <option value="intermediate">Intermediate — practical builder context</option>
+              <option value="confident">Confident — concise technical shorthand</option>
             </select>
           </div>
           <div id="onb-error" class="banner banner-error" role="alert" hidden></div>
@@ -460,7 +460,14 @@
           <input type="text" id="project-title" class="title-input" value="Untitled project" maxlength="200">
           <div class="project-meta">
             <span id="save-status" class="save-status" aria-live="polite">Saved in browser</span>
+            <span id="project-review-pill" class="pill pill-neutral">Draft &middot; v1</span>
             <span id="engine-badge" class="tag" hidden>Rule engine</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-open-terms" hidden>
+              Terms <span class="count-badge" id="terms-count-badge">0</span>
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-open-share" hidden>
+              Share with client <span class="count-badge badge-amber" id="share-pending-badge" hidden>0</span>
+            </button>
           </div>
         </div>
         <nav class="stepper" aria-label="Project steps">
@@ -474,6 +481,16 @@
           </ol>
           <div class="stepper-track" aria-hidden="true"><span id="stepper-bar" class="stepper-bar"></span></div>
         </nav>
+      </div>
+
+      <div id="version-banner" class="banner version-banner no-print" role="status" hidden>
+        <span id="version-banner-pill" class="pill pill-green">Approved</span>
+        <div class="banner-body">
+          <strong id="version-banner-title"></strong>
+          <p id="version-banner-sub" class="muted small"></p>
+          <ul id="version-diff-list" class="version-diff-list" hidden></ul>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-version-share" hidden>Send for approval</button>
       </div>
 
       <div id="stale-banner" class="banner banner-warn stale-banner no-print" role="status" hidden>
@@ -670,6 +687,7 @@
             <div class="section-head">
               <h3 id="sec-questions" class="section-title">Client questions <span class="count-badge" id="count-questions">0</span></h3>
               <div class="section-actions">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-share-from-questions">Share link with client</button>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-questions-inline">Copy client questions</button>
                 <button type="button" class="btn btn-ghost btn-sm" id="btn-add-question">+ Add question</button>
               </div>
@@ -696,6 +714,15 @@
         <div class="brief-grid">
           <article id="brief-doc" class="brief-doc" aria-label="Project brief document"></article>
           <aside class="export-panel no-print" aria-labelledby="export-title">
+            <div class="share-box">
+              <div class="panel-head">
+                <h3 class="h4">Client review &amp; approval</h3>
+                <span id="brief-share-pill" class="pill pill-neutral">Draft</span>
+              </div>
+              <p class="muted small" id="brief-share-desc">Send a private, expiring link where your client can answer open questions and approve this version without logging in.</p>
+              <button type="button" class="btn btn-ink btn-block" id="btn-share-from-brief">Share with client</button>
+            </div>
+            <hr class="panel-divider">
             <h3 id="export-title" class="h4">Export options</h3>
             <button type="button" class="btn btn-secondary btn-block" id="btn-download-md">Download Markdown (.md)</button>
             <button type="button" class="btn btn-secondary btn-block" id="btn-print-pdf">Print / Save as PDF</button>
@@ -805,6 +832,155 @@
       <div class="auth-drawer-foot">
         <p class="muted small">Just want to analyse a message right now?</p>
         <button type="button" class="btn btn-secondary btn-block" id="btn-auth-guest">Continue as guest</button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ============ TERM HELP POPOVER / MOBILE BOTTOM SHEET ============ -->
+  <div id="term-card" class="term-card no-print" role="dialog" aria-modal="false" aria-labelledby="term-card-title" hidden>
+    <div class="term-card-head">
+      <div class="card-badges">
+        <strong id="term-card-title" class="term-card-title">API</strong>
+        <span id="term-card-level" class="pill pill-neutral">Beginner</span>
+        <span id="term-card-skill-tag" class="tag" hidden>In your skills</span>
+      </div>
+      <button type="button" class="icon-btn" id="btn-term-close" aria-label="Close term explanation">Close</button>
+    </div>
+
+    <div class="term-card-block">
+      <span class="mini-label">Plain meaning</span>
+      <p id="term-card-plain" class="term-card-copy"></p>
+    </div>
+
+    <div class="term-card-block">
+      <div class="term-why-head">
+        <span class="mini-label">Why it matters in this project</span>
+        <span id="term-card-ai-badge" class="pill pill-neutral" hidden>AI-written</span>
+      </div>
+      <p id="term-card-why" class="term-card-copy"></p>
+    </div>
+
+    <div class="term-card-block term-q-block">
+      <span class="mini-label">Question to ask the client</span>
+      <p id="term-card-question" class="term-card-q"></p>
+    </div>
+
+    <div class="term-card-actions">
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-term-simpler">Explain simpler</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-term-know">I know this</button>
+      <button type="button" class="btn btn-ink btn-sm" id="btn-term-ask">Add question</button>
+    </div>
+  </div>
+
+  <!-- ============ TERMS IN THIS PROJECT SLIDE-OVER PANEL ============ -->
+  <div id="terms-drawer" class="auth-drawer-root no-print" hidden>
+    <div class="auth-backdrop" id="terms-backdrop" aria-hidden="true"></div>
+    <aside class="auth-drawer side-drawer-wide" role="dialog" aria-modal="true" aria-labelledby="terms-drawer-heading">
+      <div class="auth-drawer-top">
+        <span class="mono-label">Knowledge Assistance</span>
+        <button type="button" class="auth-close-btn" id="btn-terms-close" aria-label="Close terms panel">
+          Close <span class="auth-esc-hint" aria-hidden="true">Esc</span>
+        </button>
+      </div>
+
+      <div class="auth-drawer-header">
+        <h2 id="terms-drawer-heading" class="serif-drawer-title">Terms in this project</h2>
+        <p class="muted small">Plain-language explanations adapted to your skill profile. Offline glossary of <span id="glossary-total-count">87</span> terms.</p>
+      </div>
+
+      <div class="drawer-controls">
+        <span class="mini-label">Explanation level</span>
+        <div class="segmented segmented-full segmented-sm" role="group" aria-label="Explanation level">
+          <button type="button" class="seg-btn" data-term-level="beginner" aria-pressed="true">Beginner</button>
+          <button type="button" class="seg-btn" data-term-level="intermediate" aria-pressed="false">Intermediate</button>
+          <button type="button" class="seg-btn" data-term-level="confident" aria-pressed="false">Confident</button>
+        </div>
+
+        <label class="check-row small">
+          <input type="checkbox" id="chk-show-known-terms">
+          <span>Show terms from my skills &amp; &ldquo;I know this&rdquo; list</span>
+        </label>
+      </div>
+
+      <div id="terms-drawer-list" class="drawer-stack" aria-live="polite"></div>
+    </aside>
+  </div>
+
+  <!-- ============ SHARE WITH CLIENT & REPLIES SLIDE-OVER PANEL ============ -->
+  <div id="share-drawer" class="auth-drawer-root no-print" hidden>
+    <div class="auth-backdrop" id="share-backdrop" aria-hidden="true"></div>
+    <aside class="auth-drawer side-drawer-wide" role="dialog" aria-modal="true" aria-labelledby="share-drawer-heading">
+      <div class="auth-drawer-top">
+        <span class="mono-label">Client Review &amp; Sign-Off</span>
+        <button type="button" class="auth-close-btn" id="btn-share-close" aria-label="Close client share panel">
+          Close <span class="auth-esc-hint" aria-hidden="true">Esc</span>
+        </button>
+      </div>
+
+      <div class="auth-drawer-header">
+        <div class="card-badges">
+          <span id="share-status-pill" class="pill pill-neutral">Draft</span>
+          <span id="share-version-tag" class="tag">Version 1</span>
+        </div>
+        <h2 id="share-drawer-heading" class="serif-drawer-title">Share with client</h2>
+        <p class="muted small">Your client needs no login. They see only the shared brief — never your raw notes, profile, or other projects.</p>
+      </div>
+
+      <!-- Status flow rail: Draft > Sent > Changes requested > Approved -->
+      <ol class="status-rail" id="share-status-rail" aria-label="Review status stages">
+        <li data-stage="Draft">Draft</li>
+        <li data-stage="Sent">Sent</li>
+        <li data-stage="Changes requested">Changes</li>
+        <li data-stage="Approved">Approved</li>
+      </ol>
+
+      <!-- Link controls -->
+      <div class="share-control-card">
+        <div class="share-create-row">
+          <div class="field share-expiry-field">
+            <label for="share-expiry-days" class="mini-label">Link expiry</label>
+            <select id="share-expiry-days" class="input input-sm">
+              <option value="3">Expires in 3 days</option>
+              <option value="7" selected>Expires in 7 days</option>
+              <option value="14">Expires in 14 days</option>
+              <option value="30">Expires in 30 days</option>
+            </select>
+          </div>
+          <button type="button" class="btn btn-ink" id="btn-create-share">Create private link</button>
+        </div>
+
+        <div id="share-active-box" class="share-active-box" hidden>
+          <label for="share-url-input" class="mini-label">Private client link</label>
+          <div class="share-url-row">
+            <input type="text" id="share-url-input" class="input input-sm" readonly>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-share-url">Copy</button>
+          </div>
+          <div class="share-link-meta">
+            <span id="share-expiry-text" class="mono-label"></span>
+            <div class="card-actions">
+              <a id="link-open-share" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">Open client view</a>
+              <button type="button" class="btn btn-ghost btn-sm text-red" id="btn-revoke-share">Revoke</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="share-error" class="banner banner-error" role="alert" hidden></div>
+      </div>
+
+      <!-- Client Replies Inbox -->
+      <div class="drawer-section">
+        <div class="panel-head">
+          <h3 class="h4">Client replies <span id="share-replies-count" class="count-badge">0</span></h3>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-refresh-share">Refresh</button>
+        </div>
+        <p class="muted small">Accepting an answer updates readiness. Nothing becomes Confirmed unless you move it yourself.</p>
+        <div id="share-replies-list" class="drawer-stack" aria-live="polite"></div>
+      </div>
+
+      <!-- Approval & Version History -->
+      <div class="drawer-section">
+        <h3 class="h4">Status &amp; version history</h3>
+        <ol id="share-history-list" class="history-list"></ol>
       </div>
     </aside>
   </div>
