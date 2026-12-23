@@ -8,5 +8,7 @@ venv/
 .pytest_cache/
 *.log
 *.egg-info/
+*.db
+*.sqlite3
 .DS_Store
 Thumbs.db
