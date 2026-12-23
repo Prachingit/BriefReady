@@ -7,16 +7,23 @@
   <title>BriefReady — Clarify before you create</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,400;1,400&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,400;0,500;0,600;1,400&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
 
-  <header class="topbar no-print">
+  <header class="topbar no-print" id="site-topbar">
     <div class="topbar-inner">
       <button type="button" class="brand" id="btn-brand-home" aria-label="BriefReady home">
-        <span class="brand-mark" aria-hidden="true">BR</span>
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+            <rect x="2.5" y="2" width="13" height="14" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
+            <line x1="6" y1="2.5" x2="6" y2="15.5" stroke="currentColor" stroke-width="1.2" stroke-opacity="0.55"/>
+            <path d="M8.5 7.5L10 9L13 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="8.5" y1="12" x2="12.8" y2="12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+        </span>
         <span class="brand-name">BriefReady</span>
         <span class="brand-tag">Clarify before you create</span>
       </button>
@@ -26,70 +33,367 @@
 
   <main id="main" tabindex="-1">
     <!-- ============ LANDING ============ -->
-    <section id="screen-landing" class="screen screen-landing" aria-labelledby="landing-title" hidden>
-      <div class="landing-grid">
-        <div class="landing-copy">
-          <p class="kicker">For freelancers, developers, designers and student teams</p>
-          <h1 id="landing-title" class="display">Turn a vague client message into a brief you can quote from.</h1>
-          <p class="lede">Paste the email or WhatsApp message. BriefReady marks what the client actually said, what is unclear and what is missing, and never presents a guess as a fact.</p>
-          <div class="cta-row">
-            <button type="button" class="btn btn-primary btn-lg" id="btn-try-guest">Try without an account</button>
-            <button type="button" class="btn btn-secondary btn-lg" id="btn-landing-login">Log in</button>
-            <button type="button" class="btn btn-link" id="btn-landing-signup">Create an account</button>
-          </div>
-          <p class="fineprint">No sign-up needed. Guest drafts stay in this browser and can move into an account later.</p>
+    <section id="screen-landing" class="landing-root" aria-labelledby="landing-title" hidden>
+      <!-- 1 & 2 & 3. HERO + LIVE INTERACTIVE DEMO STAGE -->
+      <div class="hero-stage">
+        <div class="hero-inner">
+          <div class="hero-copy">
+            <p class="hero-stamp">Project intake for freelancers, developers &amp; student teams</p>
+            <h1 id="landing-title" class="hero-headline">Clarify before you create.</h1>
+            <p class="hero-lead">Paste a messy client message to fix typos safely, separate verbatim facts from vague promises and missing details, and get the exact questions to send back.</p>
+            <div class="hero-ctas">
+              <button type="button" class="btn-hero-primary" id="btn-try-guest">Try without an account <span aria-hidden="true">&rarr;</span></button>
+              <button type="button" class="btn-hero-secondary" id="btn-landing-login">Log in</button>
+            </div>
+            <p class="hero-note">No account needed to paste, edit and export. Drafts stay in this browser until you choose to save them.</p>
 
-          <ol class="how-list">
-            <li><span class="how-num">01</span><span><strong>Paste</strong> the request exactly as you got it.</span></li>
-            <li><span class="how-num">02</span><span><strong>Check and review</strong> typos, facts, gaps and possible dependencies.</span></li>
-            <li><span class="how-num">03</span><span><strong>Send questions</strong> and export a clean brief.</span></li>
-          </ol>
+            <!-- Synced Animation Steps -->
+            <div class="hero-steps-wrap" aria-label="Hero demo steps">
+              <ol class="hero-steps" id="hero-steps">
+                <li>
+                  <button type="button" class="hero-step-btn is-active" data-hero-step="0">
+                    <span class="hero-step-num">01</span>
+                    <span class="hero-step-label">Check</span>
+                    <span class="hero-step-bar" aria-hidden="true"><span class="hero-step-fill"></span></span>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" class="hero-step-btn" data-hero-step="1">
+                    <span class="hero-step-num">02</span>
+                    <span class="hero-step-label">Sort</span>
+                    <span class="hero-step-bar" aria-hidden="true"><span class="hero-step-fill"></span></span>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" class="hero-step-btn" data-hero-step="2">
+                    <span class="hero-step-num">03</span>
+                    <span class="hero-step-label">Ask</span>
+                    <span class="hero-step-bar" aria-hidden="true"><span class="hero-step-fill"></span></span>
+                  </button>
+                </li>
+              </ol>
+              <button type="button" class="hero-play-btn" id="btn-hero-play" hidden>Play</button>
+            </div>
+          </div>
+
+          <!-- Right-hand Layered Animated Desk -->
+          <div class="hero-desk-wrap" aria-label="Animated preview of BriefReady sorting client messages into a draft brief">
+            <div class="hero-desk-glow" aria-hidden="true"></div>
+            <div class="hero-desk" id="hero-desk">
+              <!-- SVG Connector Layer (paths computed dynamically to exact card anchors) -->
+              <svg class="desk-svg" id="desk-svg" aria-hidden="true">
+                <defs>
+                  <filter id="glow-line" x="-20%" y="-20%" width="140%" height="140%">
+                    <feGaussianBlur stdDeviation="2" result="blur" />
+                    <feMerge>
+                      <feMergeNode in="blur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+                </defs>
+                <path class="desk-line desk-line-green" id="line-website" data-card="wa" />
+                <path class="desk-line desk-line-amber" id="line-modern" data-card="wa" />
+                <path class="desk-line desk-line-amber" id="line-fest" data-card="email" />
+                <path class="desk-line desk-line-red" id="line-conflict" data-card="conflict" />
+                <g id="conflict-node" class="conflict-node" opacity="0">
+                  <circle class="conflict-ring" cx="0" cy="0" r="10" />
+                  <circle class="conflict-dot" cx="0" cy="0" r="5" />
+                </g>
+              </svg>
+
+              <!-- Top Left: Client WhatsApp Message -->
+              <div class="desk-slot slot-wa" data-depth="0.55">
+                <div class="desk-float float-a">
+                  <article class="desk-card card-wa" id="dc-wa" data-card="wa" tabindex="0">
+                    <div class="dc-head">
+                      <span class="dc-source"><span class="dc-dot dot-wa" aria-hidden="true"></span>WhatsApp</span>
+                      <span class="dc-time">10:14</span>
+                    </div>
+                    <p class="dc-quote">
+                      &ldquo;need
+                      <span class="ony-slot" id="dc-ony-slot">
+                        <span class="ony-word" id="dc-ony">ony<span class="ony-squiggle" id="dc-squiggle" aria-hidden="true"></span><span class="ony-strike" id="dc-strike" aria-hidden="true"></span></span>
+                        <span class="only-word" id="dc-only">only</span>
+                      </span>
+                      a
+                      <span class="phrase-mark" id="ph-modern">modern<span class="phrase-ul ul-amber" id="ul-modern" aria-hidden="true"></span></span>
+                      <span class="phrase-mark" id="ph-website">website<span class="phrase-ul ul-green" id="ul-website" aria-hidden="true"></span></span>
+                      <span class="phrase-mark" id="ph-asap">asap<span class="phrase-ul ul-amber" id="ul-asap" aria-hidden="true"></span></span>&rdquo;
+                    </p>
+                  </article>
+                </div>
+              </div>
+
+              <!-- Top Right: Client Email -->
+              <div class="desk-slot slot-email" data-depth="0.4">
+                <div class="desk-float float-b">
+                  <article class="desk-card card-email" id="dc-email" data-card="email" tabindex="0">
+                    <div class="dc-head">
+                      <span class="dc-source"><span class="dc-dot dot-email" aria-hidden="true"></span>Email &middot; Client</span>
+                      <span class="dc-time">10:18</span>
+                    </div>
+                    <p class="dc-quote">
+                      &ldquo;Can we launch
+                      <span class="phrase-mark" id="ph-fest">before the college fest?<span class="phrase-ul ul-amber" id="ul-fest" aria-hidden="true"></span></span>&rdquo;
+                    </p>
+                  </article>
+                </div>
+              </div>
+
+              <!-- Centre (Largest): BriefReady Draft Brief -->
+              <div class="desk-slot slot-brief" data-depth="0.22">
+                <div class="desk-float float-c">
+                  <article class="desk-card card-brief" id="dc-brief" data-card="brief" tabindex="0">
+                    <div class="dc-brief-head">
+                      <div>
+                        <span class="dc-brief-kicker">BriefReady &middot; Draft Brief</span>
+                        <h3 class="dc-brief-title">Project brief</h3>
+                      </div>
+                      <span class="dc-brief-ver">v1.0</span>
+                    </div>
+
+                    <div class="dc-brief-rows">
+                      <div class="dc-brow" id="brow-1">
+                        <span class="dc-bpill pill-green">Confirmed</span>
+                        <div class="dc-bcopy">
+                          <strong>Website build requested</strong>
+                          <span class="dc-bquote">&ldquo;need only a modern website asap&rdquo;</span>
+                        </div>
+                      </div>
+
+                      <div class="dc-brow" id="brow-2">
+                        <span class="dc-bpill pill-amber">Unclear</span>
+                        <div class="dc-bcopy">
+                          <strong>Style &amp; timeline vague</strong>
+                          <span class="dc-bquote">&ldquo;modern &hellip; asap&rdquo;</span>
+                        </div>
+                      </div>
+
+                      <div class="dc-brow" id="brow-3">
+                        <span class="dc-bpill pill-amber">Unclear</span>
+                        <div class="dc-bcopy">
+                          <strong>Exact launch date missing</strong>
+                          <span class="dc-bquote">&ldquo;before the college fest?&rdquo;</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Slammed Stamp -->
+                    <div class="dc-stamp" id="dc-stamp" aria-hidden="true">READY TO SEND</div>
+                  </article>
+                </div>
+              </div>
+
+              <!-- Small Chip: You · reviewing -->
+              <div class="desk-slot slot-you" data-depth="0.72">
+                <div class="desk-float float-d">
+                  <div class="desk-chip-you" id="dc-you">
+                    <span class="you-dot" aria-hidden="true"></span>
+                    <span>You &middot; reviewing</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Bottom Left: "keep it cheap" -->
+              <div class="desk-slot slot-cheap" data-depth="0.5">
+                <div class="desk-float float-e">
+                  <article class="desk-card card-note" id="dc-cheap" data-card="conflict" tabindex="0">
+                    <div class="dc-head">
+                      <span class="dc-source">Chat &middot; Client</span>
+                      <span class="dc-flag-red">Scope clash</span>
+                    </div>
+                    <p class="dc-quote">&ldquo;keep it cheap&rdquo;</p>
+                  </article>
+                </div>
+              </div>
+
+              <!-- Bottom Right: "add online payments also" -->
+              <div class="desk-slot slot-pay" data-depth="0.6">
+                <div class="desk-float float-f">
+                  <article class="desk-card card-note" id="dc-pay" data-card="conflict" tabindex="0">
+                    <div class="dc-head">
+                      <span class="dc-source">Chat &middot; Client</span>
+                      <span class="dc-flag-red">Adds cost</span>
+                    </div>
+                    <p class="dc-quote">&ldquo;add online payments also&rdquo;</p>
+                  </article>
+                </div>
+              </div>
+
+              <!-- Pop-up Conflict Question Card -->
+              <div class="desk-slot slot-conflict" data-depth="0.65">
+                <div class="desk-float float-g">
+                  <div class="desk-card card-conflict" id="dc-conflict" data-card="conflict" tabindex="0">
+                    <span class="conflict-badge">
+                      <span class="conflict-badge-dot" aria-hidden="true"></span>
+                      Ask client
+                    </span>
+                    <p class="conflict-q">What is the budget?</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-
-        <aside class="specimen" aria-labelledby="demo-title">
-          <div class="specimen-head">
-            <p class="kicker">Live demo · real analysis engine</p>
-            <h2 id="demo-title" class="h3">See how a message gets sorted</h2>
-          </div>
-          <div class="segmented" role="group" aria-label="Demo messages">
-            <button type="button" class="seg-btn" data-demo="0" aria-pressed="true">Bakery</button>
-            <button type="button" class="seg-btn" data-demo="1" aria-pressed="false">College fest</button>
-            <button type="button" class="seg-btn" data-demo="2" aria-pressed="false">Gym app</button>
-          </div>
-          <blockquote id="demo-quote" class="specimen-quote"></blockquote>
-          <p id="demo-status" class="demo-status" aria-live="polite"></p>
-          <div id="demo-output" class="demo-output"></div>
-        </aside>
       </div>
-    </section>
 
-    <!-- ============ AUTH ============ -->
-    <section id="screen-auth" class="screen screen-narrow" aria-labelledby="auth-heading" hidden>
-      <div class="card form-card">
-        <div class="segmented segmented-full" role="tablist" aria-label="Log in or sign up">
-          <button type="button" class="seg-btn" id="tab-auth-login" role="tab" aria-selected="true">Log in</button>
-          <button type="button" class="seg-btn" id="tab-auth-signup" role="tab" aria-selected="false">Sign up</button>
-        </div>
-        <h1 id="auth-heading" class="h2">Log in to BriefReady</h1>
-        <p class="muted" id="auth-subtitle">Open your saved projects.</p>
+      <!-- LIGHT PAPER BODY -->
+      <div class="landing-body">
+        <!-- 4. HOW IT WORKS: Paste > Check > Review > Ask the client -->
+        <section id="how-it-works" class="landing-section" aria-labelledby="how-heading">
+          <div class="section-intro">
+            <p class="kicker">How it works</p>
+            <h2 id="how-heading" class="serif-h2">From raw message to agreed scope in four steps.</h2>
+          </div>
+          <ol class="workflow-rail">
+            <li class="workflow-step">
+              <span class="workflow-num">01</span>
+              <h3 class="workflow-title">Paste</h3>
+              <p class="workflow-desc">Drop in the email, WhatsApp message, or Slack thread as it arrived. Your original text is kept untouched.</p>
+            </li>
+            <li class="workflow-step">
+              <span class="workflow-num">02</span>
+              <h3 class="workflow-title">Check</h3>
+              <p class="workflow-desc">Fix safe typos in one click while words that could flip meaning (<code>ony</code>, <code>now</code>/<code>not</code>, numbers) are held for confirmation.</p>
+            </li>
+            <li class="workflow-step">
+              <span class="workflow-num">03</span>
+              <h3 class="workflow-title">Review</h3>
+              <p class="workflow-desc">Every confirmed requirement links to an exact client quote. Vague adjectives and 12 missing project essentials stay separated.</p>
+            </li>
+            <li class="workflow-step">
+              <span class="workflow-num">04</span>
+              <h3 class="workflow-title">Ask the client</h3>
+              <p class="workflow-desc">Copy numbered client questions, record answers to watch readiness update live, and export a clean Markdown or PDF brief.</p>
+            </li>
+          </ol>
+        </section>
 
-        <form id="auth-form" class="form-stack" novalidate>
-          <div class="field">
-            <label for="auth-email" class="label">Email</label>
-            <input type="email" id="auth-email" class="input" required autocomplete="email" placeholder="you@example.com">
+        <!-- 5. WORKING FEATURES WITH REAL MINI UI EXAMPLES -->
+        <section id="features" class="landing-section" aria-labelledby="features-heading">
+          <div class="section-intro">
+            <p class="kicker">Features</p>
+            <h2 id="features-heading" class="serif-h2">Every line backed by the client's own words.</h2>
+            <p class="section-sub">Everything shown below works in BriefReady today — locally with the rule engine and SymSpell, or enhanced when an AI key is configured.</p>
           </div>
-          <div class="field">
-            <label for="auth-password" class="label">Password</label>
-            <input type="password" id="auth-password" class="input" required minlength="8" autocomplete="current-password" placeholder="8+ characters">
+
+          <div class="feature-grid">
+            <!-- Feature 1: Verbatim Quote Verification -->
+            <article class="feature-card">
+              <div class="feature-copy">
+                <h3 class="feature-title">Verbatim quote verification</h3>
+                <p class="feature-desc">The server checks every extracted quote against the client's original text character for character and drops any unverified claim.</p>
+              </div>
+              <div class="mini-ui" aria-label="Example of verbatim quote verification">
+                <div class="mini-ledger-row">
+                  <div class="mini-margin" aria-hidden="true">&#10003;</div>
+                  <div class="mini-body">
+                    <div class="mini-badges">
+                      <span class="pill pill-green">Confirmed</span>
+                      <span class="mini-meta">Exact substring match</span>
+                    </div>
+                    <p class="mini-claim">Daily menu &amp; online pickup orders</p>
+                    <p class="mini-quote">&ldquo;see our daily sourdough and pastry menu, place online orders for pickup&rdquo;</p>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <!-- Feature 2: Meaning-Safe Message Check -->
+            <article class="feature-card">
+              <div class="feature-copy">
+                <h3 class="feature-title">Meaning-safe message check</h3>
+                <p class="feature-desc">Catches spelling and grammar errors without flagging tech terms (<code>Flask</code>, <code>Razorpay</code>, <code>UPI</code>), prices, or Hinglish — and never auto-fixes words that alter scope.</p>
+              </div>
+              <div class="mini-ui" aria-label="Example of meaning-safe message check">
+                <div class="mini-check-pair">
+                  <div class="mini-check-item">
+                    <span class="pill pill-neutral">Grammar</span>
+                    <div class="mini-diff"><del>i</del> &rarr; <strong>I</strong></div>
+                    <span class="mini-meta">High confidence &middot; Safe fix</span>
+                  </div>
+                  <div class="mini-check-item is-warn">
+                    <span class="pill pill-amber">Check with client</span>
+                    <div class="mini-diff"><del>ony</del> &rarr; <strong>only / any</strong></div>
+                    <span class="mini-meta">Changes scope &middot; Adds question</span>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <!-- Feature 3: Possible Dependencies & Live Readiness -->
+            <article class="feature-card">
+              <div class="feature-copy">
+                <h3 class="feature-title">Possible dependencies &amp; live readiness</h3>
+                <p class="feature-desc">Surfaces supporting features a request may imply (always marked <em>Possible</em>, never auto-confirmed) and updates real item counts as blockers get answered.</p>
+              </div>
+              <div class="mini-ui" aria-label="Example of dependencies and readiness counts">
+                <div class="mini-dep">
+                  <div class="mini-dep-top">
+                    <span class="pill pill-neutral">Possible</span>
+                    <span class="mini-meta">For: Online ordering</span>
+                  </div>
+                  <p class="mini-claim">Shopping cart &amp; payment gateway</p>
+                  <div class="mini-actions-preview" aria-hidden="true">
+                    <span class="mini-chip is-active">Accept</span>
+                    <span class="mini-chip">Ask client</span>
+                    <span class="mini-chip">Dismiss</span>
+                  </div>
+                </div>
+                <div class="mini-counts-strip">
+                  <span class="pill pill-green">Ready: 4</span>
+                  <span class="pill pill-amber">Clarify: 5</span>
+                  <span class="pill pill-red">Blocked: 1</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- Feature 4: Client Questions & Brief Export -->
+            <article class="feature-card">
+              <div class="feature-copy">
+                <h3 class="feature-title">Ready-to-send questions &amp; clean export</h3>
+                <p class="feature-desc">Copy numbered client questions for WhatsApp or email in one click, tick pre-build checklist items, and export your edited brief as Markdown or PDF.</p>
+              </div>
+              <div class="mini-ui" aria-label="Example of client questions and brief export">
+                <ol class="mini-q-list">
+                  <li>What is your exact target launch date, and are there hard deadlines?</li>
+                  <li>What is your approved budget range for Phase 1?</li>
+                </ol>
+                <div class="mini-export-bar" aria-hidden="true">
+                  <span class="mini-chip is-active">Copy Markdown</span>
+                  <span class="mini-chip">Download .md</span>
+                  <span class="mini-chip">Print PDF</span>
+                </div>
+              </div>
+            </article>
           </div>
-          <label id="guest-import-box" class="check-row callout" hidden>
-            <input type="checkbox" id="chk-import-guest" checked>
-            <span>Move my guest draft into this account</span>
-          </label>
-          <div id="auth-error" class="banner banner-error" role="alert" hidden></div>
-          <button type="submit" class="btn btn-primary btn-block" id="btn-auth-submit">Log in</button>
-          <button type="button" class="btn btn-link" id="btn-auth-guest">Continue as guest instead</button>
-        </form>
+        </section>
+
+        <!-- 6. CLOSING CALL TO ACTION & SIMPLE FOOTER -->
+        <section class="closing-band" aria-labelledby="closing-heading">
+          <div class="closing-copy">
+            <p class="hero-stamp">Start in seconds</p>
+            <h2 id="closing-heading" class="closing-headline">Start with the message sitting in your inbox.</h2>
+            <p class="closing-sub">Paste it in guest mode right away, or sign in to keep projects synced to your private workspace.</p>
+          </div>
+          <div class="closing-ctas">
+            <button type="button" class="btn-hero-primary" id="btn-closing-guest">Try without an account <span aria-hidden="true">&rarr;</span></button>
+            <button type="button" class="btn-hero-secondary" id="btn-closing-login">Log in</button>
+          </div>
+        </section>
+
+        <footer class="landing-footer">
+          <div class="footer-top">
+            <span class="footer-brand"><strong>BriefReady</strong> &mdash; Clarify before you create</span>
+            <nav class="footer-links" aria-label="Footer navigation">
+              <a href="#how-it-works">How it works</a>
+              <a href="#features">Features</a>
+              <button type="button" class="footer-btn-link" id="btn-footer-guest">Try as guest</button>
+              <button type="button" class="footer-btn-link" id="btn-footer-signup">Create account</button>
+            </nav>
+          </div>
+          <p class="footer-note">Guest drafts are saved locally in this browser. Account workspaces store hashed passwords, enforce CSRF and login rate limits, and isolate every project per user.</p>
+        </footer>
       </div>
     </section>
 
@@ -408,6 +712,102 @@
       </footer>
     </section>
   </main>
+
+  <!-- ============ AUTH SLIDE-OVER SIDE PANEL ============ -->
+  <div id="auth-drawer" class="auth-drawer-root no-print" hidden>
+    <div class="auth-backdrop" id="auth-backdrop" aria-hidden="true"></div>
+    <aside
+      class="auth-drawer"
+      id="auth-drawer-panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="auth-heading"
+    >
+      <div class="auth-drawer-top">
+        <span class="mono-label">BriefReady Account</span>
+        <button type="button" class="auth-close-btn" id="btn-auth-close" aria-label="Close sign in panel">
+          Close <span class="auth-esc-hint" aria-hidden="true">Esc</span>
+        </button>
+      </div>
+
+      <div class="segmented segmented-full" role="tablist" aria-label="Authentication mode">
+        <button type="button" class="seg-btn" id="tab-auth-login" role="tab" aria-selected="true" aria-controls="auth-form">Log in</button>
+        <button type="button" class="seg-btn" id="tab-auth-signup" role="tab" aria-selected="false" aria-controls="auth-form">Sign up</button>
+      </div>
+
+      <div class="auth-drawer-header">
+        <h2 id="auth-heading" class="serif-drawer-title">Welcome back</h2>
+        <p class="muted" id="auth-subtitle">Sign in to open your saved project briefs.</p>
+      </div>
+
+      <form id="auth-form" class="auth-drawer-form" novalidate>
+        <div class="field">
+          <label for="auth-email" class="label label-lg">Email address</label>
+          <input
+            type="email"
+            id="auth-email"
+            name="email"
+            class="input input-lg"
+            required
+            autocomplete="email"
+            inputmode="email"
+            placeholder="you@example.com"
+            aria-describedby="auth-email-err"
+          >
+          <p id="auth-email-err" class="field-err" role="alert" hidden></p>
+        </div>
+
+        <div class="field">
+          <label for="auth-password" class="label label-lg">Password</label>
+          <div class="pw-wrap">
+            <input
+              type="password"
+              id="auth-password"
+              name="password"
+              class="input input-lg pw-input"
+              required
+              minlength="8"
+              autocomplete="current-password"
+              placeholder="At least 8 characters"
+              aria-describedby="auth-pw-err pw-strength-label"
+            >
+            <button
+              type="button"
+              class="pw-toggle"
+              id="btn-toggle-pw"
+              aria-label="Show password"
+              aria-pressed="false"
+            >Show</button>
+          </div>
+          <p id="auth-pw-err" class="field-err" role="alert" hidden></p>
+
+          <div id="pw-strength-box" class="pw-strength" hidden>
+            <div class="pw-bars" id="pw-strength-bars" aria-hidden="true">
+              <span></span><span></span><span></span><span></span>
+            </div>
+            <span id="pw-strength-label" class="pw-strength-label" aria-live="polite">Use 8 or more characters</span>
+          </div>
+        </div>
+
+        <label id="guest-import-box" class="check-row callout" hidden>
+          <input type="checkbox" id="chk-import-guest" checked>
+          <span>Move my current guest draft into this account</span>
+        </label>
+
+        <div id="auth-error" class="banner banner-error" role="alert" hidden></div>
+
+        <button type="submit" class="btn btn-primary btn-lg btn-block auth-submit-btn" id="btn-auth-submit">
+          <span class="btn-spinner" id="auth-spinner" aria-hidden="true" hidden></span>
+          <span id="auth-submit-label">Log in</span>
+        </button>
+      </form>
+
+      <div class="auth-drawer-foot">
+        <p class="muted small">Just want to analyse a message right now?</p>
+        <button type="button" class="btn btn-secondary btn-block" id="btn-auth-guest">Continue as guest</button>
+      </div>
+    </aside>
+  </div>
 
   <!-- Delete confirmation modal -->
   <div id="confirm-modal" class="modal-backdrop" hidden>

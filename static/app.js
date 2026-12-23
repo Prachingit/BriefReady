@@ -85,38 +85,56 @@
   let checkDebounceTimer = null;
   let pendingDeleteProjectId = null;
   let pendingRenameProjectId = null;
+  let heroDeskController = null;
+  let authReturnFocusEl = null;
 
   const $ = (id) => document.getElementById(id);
 
   const els = {
+    siteTopbar: $("site-topbar"),
     topbarActions: $("topbar-actions"),
     btnBrandHome: $("btn-brand-home"),
     srAnnouncer: $("sr-announcer"),
     // Screens
     screenLanding: $("screen-landing"),
-    screenAuth: $("screen-auth"),
     screenOnboarding: $("screen-onboarding"),
     screenDashboard: $("screen-dashboard"),
     screenProject: $("screen-project"),
-    // Landing
+    // Landing & Animated Hero Desk
     btnTryGuest: $("btn-try-guest"),
     btnLandingLogin: $("btn-landing-login"),
-    btnLandingSignup: $("btn-landing-signup"),
-    demoQuote: $("demo-quote"),
-    demoStatus: $("demo-status"),
-    demoOutput: $("demo-output"),
-    // Auth
+    heroStage: document.querySelector(".hero-stage"),
+    heroDesk: $("hero-desk"),
+    deskSvg: $("desk-svg"),
+    btnHeroPlay: $("btn-hero-play"),
+    btnClosingGuest: $("btn-closing-guest"),
+    btnClosingLogin: $("btn-closing-login"),
+    btnFooterGuest: $("btn-footer-guest"),
+    btnFooterSignup: $("btn-footer-signup"),
+    // Auth Slide-Over Side Panel
+    authDrawer: $("auth-drawer"),
+    authBackdrop: $("auth-backdrop"),
+    authDrawerPanel: $("auth-drawer-panel"),
+    btnAuthClose: $("btn-auth-close"),
     tabAuthLogin: $("tab-auth-login"),
     tabAuthSignup: $("tab-auth-signup"),
     authHeading: $("auth-heading"),
     authSubtitle: $("auth-subtitle"),
     authForm: $("auth-form"),
     authEmail: $("auth-email"),
+    authEmailErr: $("auth-email-err"),
     authPassword: $("auth-password"),
+    authPwErr: $("auth-pw-err"),
+    btnTogglePw: $("btn-toggle-pw"),
+    pwStrengthBox: $("pw-strength-box"),
+    pwStrengthBars: $("pw-strength-bars"),
+    pwStrengthLabel: $("pw-strength-label"),
     guestImportBox: $("guest-import-box"),
     chkImportGuest: $("chk-import-guest"),
     authError: $("auth-error"),
     btnAuthSubmit: $("btn-auth-submit"),
+    authSpinner: $("auth-spinner"),
+    authSubmitLabel: $("auth-submit-label"),
     btnAuthGuest: $("btn-auth-guest"),
     // Onboarding
     onboardingForm: $("onboarding-form"),
@@ -538,35 +556,50 @@
       btnSave.addEventListener("click", () => openAuth("signup"));
       bar.appendChild(btnSave);
     } else if (appState.screen === "landing") {
+      const nav = document.createElement("nav");
+      nav.className = "landing-nav";
+      nav.setAttribute("aria-label", "Landing navigation");
+
+      const linkHow = document.createElement("a");
+      linkHow.href = "#how-it-works";
+      linkHow.className = "landing-nav-link";
+      linkHow.textContent = "How it works";
+
+      const linkFeat = document.createElement("a");
+      linkFeat.href = "#features";
+      linkFeat.className = "landing-nav-link";
+      linkFeat.textContent = "Features";
+
       const btnLogin = document.createElement("button");
       btnLogin.type = "button";
-      btnLogin.className = "btn btn-ghost btn-sm";
+      btnLogin.className = "btn-nav-login";
       btnLogin.textContent = "Log in";
-      btnLogin.addEventListener("click", () => openAuth("login"));
+      btnLogin.addEventListener("click", (e) => openAuth("login", e.currentTarget));
 
-      const btnSignup = document.createElement("button");
-      btnSignup.type = "button";
-      btnSignup.className = "btn btn-secondary btn-sm";
-      btnSignup.textContent = "Sign up";
-      btnSignup.addEventListener("click", () => openAuth("signup"));
-
-      bar.append(btnLogin, btnSignup);
+      nav.append(linkHow, linkFeat, btnLogin);
+      bar.appendChild(nav);
     }
   }
 
   function showScreen(name) {
     appState.screen = name;
+    els.siteTopbar.classList.toggle("on-landing", name === "landing");
     els.screenLanding.hidden = name !== "landing";
-    els.screenAuth.hidden = name !== "auth";
     els.screenOnboarding.hidden = name !== "onboarding";
     els.screenDashboard.hidden = name !== "dashboard";
     els.screenProject.hidden = name !== "project";
+
+    if (name !== "landing") {
+      if (heroDeskController) heroDeskController.pause();
+    }
 
     renderTopbar();
     window.scrollTo({ top: 0, behavior: "auto" });
 
     if (name === "project") {
       renderProjectStep();
+    } else if (name === "landing") {
+      initHeroDesk();
     }
   }
 
@@ -702,85 +735,659 @@
     renderStepFooter();
   }
 
-  // --- Landing Live Demo (uses real /api/analyse engine) ---
-  async function loadLandingDemo(idx) {
-    const text = DEMO_MESSAGES[idx] || DEMO_MESSAGES[0];
-    document.querySelectorAll("[data-demo]").forEach((btn) => {
-      btn.setAttribute("aria-pressed", Number(btn.dataset.demo) === idx ? "true" : "false");
-    });
-    els.demoQuote.textContent = `"${text}"`;
-    els.demoOutput.innerHTML = "";
-
-    let result = demoCache.get(idx);
-    if (!result) {
-      els.demoStatus.textContent = "Analysing sample...";
-      const { res, data } = await apiFetch("/api/analyse", {
-        method: "POST",
-        body: JSON.stringify({ text })
-      });
-      if (!res.ok) {
-        els.demoStatus.textContent = "Could not load sample preview.";
-        return;
-      }
-      result = data;
-      demoCache.set(idx, result);
+  // --- Animated Hero Desk (10s Web Animations API loop, GPU transform/opacity/strokeDashoffset) ---
+  function initHeroDesk() {
+    if (heroDeskController) {
+      heroDeskController.onShow();
+      return;
     }
 
-    const c = result.confirmed || [];
-    const u = result.unclear || [];
-    const m = result.missing || [];
-    els.demoStatus.textContent = `${c.length} confirmed · ${u.length} unclear · ${m.length} missing`;
+    const desk = els.heroDesk;
+    const svg = els.deskSvg;
+    if (!desk || !svg) return;
 
-    const groups = [
-      { pill: "pill-green", label: "Confirmed", items: c.slice(0, 2).map((x) => x.requirement) },
-      { pill: "pill-amber", label: "Unclear", items: u.slice(0, 2).map((x) => x.reason) },
-      { pill: "pill-red", label: "Missing", items: m.slice(0, 3).map((x) => `${x.topic} (${x.priority})`) }
-    ];
+    const LOOP_MS = 10000;
+    const STEP_STARTS = [0, 3000, 6000];
+    const STEP_DURS = [3000, 3000, 2000];
 
-    groups.forEach((g) => {
-      const row = document.createElement("div");
-      row.className = "demo-row";
-      const badgeWrap = document.createElement("div");
-      const badge = document.createElement("span");
-      badge.className = `pill ${g.pill}`;
-      badge.textContent = g.label;
-      badgeWrap.appendChild(badge);
+    const stepBtns = Array.from(document.querySelectorAll(".hero-step-btn[data-hero-step]"));
+    const stepFills = stepBtns.map((b) => b.querySelector(".hero-step-fill"));
+    const playBtn = els.btnHeroPlay;
 
-      const ul = document.createElement("ul");
-      g.items.forEach((txt) => {
-        const li = document.createElement("li");
-        li.textContent = txt;
-        ul.appendChild(li);
+    const dcWa = $("dc-wa");
+    const dcEmail = $("dc-email");
+    const dcBrief = $("dc-brief");
+    const dcCheap = $("dc-cheap");
+    const dcPay = $("dc-pay");
+    const dcYou = $("dc-you");
+    const dcConflict = $("dc-conflict");
+    const dcStamp = $("dc-stamp");
+    const dcOny = $("dc-ony");
+    const dcSquiggle = $("dc-squiggle");
+    const dcStrike = $("dc-strike");
+    const dcOnly = $("dc-only");
+    const ulWebsite = $("ul-website");
+    const ulModern = $("ul-modern");
+    const ulAsap = $("ul-asap");
+    const ulFest = $("ul-fest");
+    const brow1 = $("brow-1");
+    const brow2 = $("brow-2");
+    const brow3 = $("brow-3");
+    const lineWebsite = $("line-website");
+    const lineModern = $("line-modern");
+    const lineFest = $("line-fest");
+    const lineConflict = $("line-conflict");
+    const conflictNode = $("conflict-node");
+
+    const allCards = [dcWa, dcEmail, dcBrief, dcCheap, dcPay, dcConflict];
+    let anims = [];
+    let pathLengths = {};
+    let isVisible = true;
+    let manualPlay = false;
+
+    function relPoint(el, ax, ay, baseRect) {
+      const r = el.getBoundingClientRect();
+      return {
+        x: (r.left - baseRect.left) + r.width * ax,
+        y: (r.top - baseRect.top) + r.height * ay
+      };
+    }
+
+    function computeDeskPaths() {
+      if (window.innerWidth <= 820) return;
+      const baseRect = desk.getBoundingClientRect();
+      if (baseRect.width < 100 || baseRect.height < 100) return;
+
+      svg.setAttribute("viewBox", `0 0 ${baseRect.width} ${baseRect.height}`);
+
+      // Website phrase -> top-left of brief row 1
+      const pWeb = relPoint($("ph-website"), 0.5, 1.0, baseRect);
+      const tWeb = relPoint(brow1, 0.14, 0.0, baseRect);
+      lineWebsite.setAttribute(
+        "d",
+        `M ${pWeb.x.toFixed(1)} ${pWeb.y.toFixed(1)} C ${pWeb.x.toFixed(1)} ${(pWeb.y + 42).toFixed(1)}, ${(tWeb.x - 10).toFixed(1)} ${(tWeb.y - 44).toFixed(1)}, ${tWeb.x.toFixed(1)} ${tWeb.y.toFixed(1)}`
+      );
+
+      // Modern phrase -> brief row 2
+      const pMod = relPoint($("ph-modern"), 0.5, 1.0, baseRect);
+      const tMod = relPoint(brow2, 0.04, 0.5, baseRect);
+      lineModern.setAttribute(
+        "d",
+        `M ${pMod.x.toFixed(1)} ${pMod.y.toFixed(1)} C ${(pMod.x - 42).toFixed(1)} ${(pMod.y + 96).toFixed(1)}, ${(tMod.x - 64).toFixed(1)} ${tMod.y.toFixed(1)}, ${tMod.x.toFixed(1)} ${tMod.y.toFixed(1)}`
+      );
+
+      // Fest email phrase -> right edge of brief row 3
+      const pFest = relPoint($("ph-fest"), 0.55, 1.0, baseRect);
+      const tFest = relPoint(brow3, 0.98, 0.5, baseRect);
+      lineFest.setAttribute(
+        "d",
+        `M ${pFest.x.toFixed(1)} ${pFest.y.toFixed(1)} C ${(pFest.x + 28).toFixed(1)} ${(pFest.y + 92).toFixed(1)}, ${(tFest.x + 68).toFixed(1)} ${tFest.y.toFixed(1)}, ${tFest.x.toFixed(1)} ${tFest.y.toFixed(1)}`
+      );
+
+      // Red conflict line: "keep it cheap" <-> "add online payments also"
+      const pCheap = relPoint(dcCheap, 0.92, 0.52, baseRect);
+      const pPay = relPoint(dcPay, 0.08, 0.52, baseRect);
+      const midX = (pCheap.x + pPay.x) / 2;
+      const midY = Math.min(pCheap.y, pPay.y) - 18;
+      lineConflict.setAttribute(
+        "d",
+        `M ${pCheap.x.toFixed(1)} ${pCheap.y.toFixed(1)} Q ${midX.toFixed(1)} ${midY.toFixed(1)} ${pPay.x.toFixed(1)} ${pPay.y.toFixed(1)}`
+      );
+
+      // Position pulsing node at curve midpoint
+      const midPt = lineConflict.getPointAtLength(lineConflict.getTotalLength() / 2);
+      conflictNode.setAttribute("transform", `translate(${midPt.x.toFixed(1)}, ${midPt.y.toFixed(1)})`);
+
+      [lineWebsite, lineModern, lineFest, lineConflict].forEach((path) => {
+        const len = Math.max(1, Math.ceil(path.getTotalLength()));
+        pathLengths[path.id] = len;
+        path.style.strokeDasharray = `${len}`;
       });
-      row.append(badgeWrap, ul);
-      els.demoOutput.appendChild(row);
+    }
+
+    function cancelAnims() {
+      anims.forEach((a) => {
+        try { a.cancel(); } catch (_e) { /* noop */ }
+      });
+      anims = [];
+    }
+
+    function addAnim(el, keyframes, opts) {
+      if (!el || typeof el.animate !== "function") return null;
+      const a = el.animate(keyframes, Object.assign({ fill: "both" }, opts));
+      anims.push(a);
+      return a;
+    }
+
+    // Offset helper: maps ms in [0..LOOP_MS] to [0..1]
+    const at = (ms) => Math.max(0, Math.min(1, ms / LOOP_MS));
+
+    function buildTimeline(iterations) {
+      cancelAnims();
+      const timing = { duration: LOOP_MS, iterations, easing: "linear" };
+
+      // Gentle master fade-out at end of loop (9550..10000ms)
+      addAnim(
+        desk,
+        [
+          { offset: 0, opacity: 1 },
+          { offset: at(9550), opacity: 1 },
+          { offset: 0.992, opacity: 0 },
+          { offset: 1, opacity: iterations === Infinity ? 0 : 1 }
+        ],
+        timing
+      );
+
+      // 1. Card drops with small bounce (inner card transform so outer float & parallax stay free)
+      const dropSpecs = [
+        [dcWa, 0, -3.5],
+        [dcEmail, 220, 3],
+        [dcCheap, 420, 2.6],
+        [dcPay, 600, -2.8],
+        [dcBrief, 740, -1],
+        [dcYou, 920, -2]
+      ];
+      dropSpecs.forEach(([el, startMs, rot]) => {
+        addAnim(
+          el,
+          [
+            { offset: 0, opacity: 0, transform: `translate3d(0, -34px, 0) scale(0.92) rotate(${rot}deg)` },
+            { offset: at(startMs), opacity: 0, transform: `translate3d(0, -34px, 0) scale(0.92) rotate(${rot}deg)` },
+            { offset: at(startMs + 340), opacity: 1, transform: `translate3d(0, 6px, 0) scale(1.015) rotate(${rot}deg)` },
+            { offset: at(startMs + 520), opacity: 1, transform: `translate3d(0, -2px, 0) scale(0.998) rotate(${rot}deg)` },
+            { offset: at(startMs + 660), opacity: 1, transform: `translate3d(0, 0, 0) scale(1) rotate(${rot}deg)` },
+            { offset: 1, opacity: 1, transform: `translate3d(0, 0, 0) scale(1) rotate(${rot}deg)` }
+          ],
+          timing
+        );
+      });
+
+      // 2. "ony" gets squiggle, struck out, becomes "only"
+      addAnim(
+        dcSquiggle,
+        [
+          { offset: 0, transform: "scaleX(0)" },
+          { offset: at(1320), transform: "scaleX(0)" },
+          { offset: at(1680), transform: "scaleX(1)" },
+          { offset: 1, transform: "scaleX(1)" }
+        ],
+        timing
+      );
+      addAnim(
+        dcStrike,
+        [
+          { offset: 0, transform: "scaleX(0)" },
+          { offset: at(1820), transform: "scaleX(0)" },
+          { offset: at(2160), transform: "scaleX(1)" },
+          { offset: 1, transform: "scaleX(1)" }
+        ],
+        timing
+      );
+      addAnim(
+        dcOny,
+        [
+          { offset: 0, opacity: 1, transform: "translate3d(0, 0, 0)" },
+          { offset: at(2240), opacity: 1, transform: "translate3d(0, 0, 0)" },
+          { offset: at(2500), opacity: 0, transform: "translate3d(0, -10px, 0)" },
+          { offset: 1, opacity: 0, transform: "translate3d(0, -10px, 0)" }
+        ],
+        timing
+      );
+      addAnim(
+        dcOnly,
+        [
+          { offset: 0, opacity: 0, transform: "translate3d(0, 9px, 0) scale(0.9)" },
+          { offset: at(2280), opacity: 0, transform: "translate3d(0, 9px, 0) scale(0.9)" },
+          { offset: at(2620), opacity: 1, transform: "translate3d(0, 0, 0) scale(1.06)" },
+          { offset: at(2820), opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" },
+          { offset: 1, opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" }
+        ],
+        timing
+      );
+
+      // 3. Green and amber underlines sweep across important phrases
+      [
+        [ulWebsite, 3050],
+        [ulModern, 3260],
+        [ulAsap, 3440],
+        [ulFest, 3600]
+      ].forEach(([el, startMs]) => {
+        addAnim(
+          el,
+          [
+            { offset: 0, transform: "scaleX(0)" },
+            { offset: at(startMs), transform: "scaleX(0)" },
+            { offset: at(startMs + 420), transform: "scaleX(1)" },
+            { offset: 1, transform: "scaleX(1)" }
+          ],
+          timing
+        );
+      });
+
+      // 4. Curved SVG lines draw themselves from each phrase to the centre card
+      [
+        [lineWebsite, 3550],
+        [lineModern, 3780],
+        [lineFest, 3980]
+      ].forEach(([path, startMs]) => {
+        const len = pathLengths[path.id] || 220;
+        addAnim(
+          path,
+          [
+            { offset: 0, strokeDashoffset: len, opacity: 0 },
+            { offset: at(startMs), strokeDashoffset: len, opacity: 0.92 },
+            { offset: at(startMs + 600), strokeDashoffset: 0, opacity: 0.92 },
+            { offset: 1, strokeDashoffset: 0, opacity: 0.92 }
+          ],
+          timing
+        );
+      });
+
+      // 5. Draft brief fills line by line (Confirmed, then Unclear, with quotes)
+      [
+        [brow1, 4250],
+        [brow2, 4760],
+        [brow3, 5260]
+      ].forEach(([el, startMs]) => {
+        addAnim(
+          el,
+          [
+            { offset: 0, opacity: 0, transform: "translate3d(0, 10px, 0)" },
+            { offset: at(startMs), opacity: 0, transform: "translate3d(0, 10px, 0)" },
+            { offset: at(startMs + 420), opacity: 1, transform: "translate3d(0, 0, 0)" },
+            { offset: 1, opacity: 1, transform: "translate3d(0, 0, 0)" }
+          ],
+          timing
+        );
+      });
+
+      // 6. Red conflict line links "keep it cheap" <-> "add online payments also", pulsing node & popup card
+      const redLen = pathLengths[lineConflict.id] || 180;
+      addAnim(
+        lineConflict,
+        [
+          { offset: 0, strokeDashoffset: redLen, opacity: 0 },
+          { offset: at(6000), strokeDashoffset: redLen, opacity: 1 },
+          { offset: at(6560), strokeDashoffset: 0, opacity: 1 },
+          { offset: 1, strokeDashoffset: 0, opacity: 1 }
+        ],
+        timing
+      );
+      addAnim(
+        conflictNode,
+        [
+          { offset: 0, opacity: 0 },
+          { offset: at(6480), opacity: 0 },
+          { offset: at(6680), opacity: 1 },
+          { offset: 1, opacity: 1 }
+        ],
+        timing
+      );
+      addAnim(
+        dcConflict,
+        [
+          { offset: 0, opacity: 0, transform: "translate3d(0, 18px, 0) scale(0.84) rotate(1.6deg)" },
+          { offset: at(6640), opacity: 0, transform: "translate3d(0, 18px, 0) scale(0.84) rotate(1.6deg)" },
+          { offset: at(6940), opacity: 1, transform: "translate3d(0, -4px, 0) scale(1.04) rotate(1.6deg)" },
+          { offset: at(7120), opacity: 1, transform: "translate3d(0, 0, 0) scale(1) rotate(1.6deg)" },
+          { offset: 1, opacity: 1, transform: "translate3d(0, 0, 0) scale(1) rotate(1.6deg)" }
+        ],
+        timing
+      );
+
+      // 7. "READY TO SEND" stamp slams onto the brief (then holds ~2s from 7600..9550ms)
+      addAnim(
+        dcStamp,
+        [
+          { offset: 0, opacity: 0, transform: "scale(2.2) rotate(-14deg)" },
+          { offset: at(7220), opacity: 0, transform: "scale(2.2) rotate(-14deg)" },
+          { offset: at(7430), opacity: 1, transform: "scale(0.92) rotate(-7deg)" },
+          { offset: at(7540), opacity: 1, transform: "scale(1.04) rotate(-8.5deg)" },
+          { offset: at(7640), opacity: 1, transform: "scale(1) rotate(-8deg)" },
+          { offset: 1, opacity: 1, transform: "scale(1) rotate(-8deg)" }
+        ],
+        timing
+      );
+
+      // Synced step progress fills (01 Check, 02 Sort, 03 Ask)
+      stepFills.forEach((fill, idx) => {
+        if (!fill) return;
+        const s = STEP_STARTS[idx];
+        const e = s + STEP_DURS[idx];
+        addAnim(
+          fill,
+          [
+            { offset: 0, transform: "scaleX(0)" },
+            { offset: at(s), transform: "scaleX(0)" },
+            { offset: at(e), transform: "scaleX(1)" },
+            { offset: 1, transform: "scaleX(1)" }
+          ],
+          timing
+        );
+      });
+    }
+
+    function applyFinishedState() {
+      cancelAnims();
+      desk.style.opacity = "1";
+      [
+        [dcWa, -3.5], [dcEmail, 3], [dcCheap, 2.6], [dcPay, -2.8], [dcBrief, -1], [dcYou, -2], [dcConflict, 1.6]
+      ].forEach(([el, rot]) => {
+        el.style.opacity = "1";
+        el.style.transform = `translate3d(0,0,0) scale(1) rotate(${rot}deg)`;
+      });
+      dcSquiggle.style.transform = "scaleX(1)";
+      dcStrike.style.transform = "scaleX(1)";
+      dcOny.style.opacity = "0";
+      dcOnly.style.opacity = "1";
+      dcOnly.style.transform = "none";
+      [ulWebsite, ulModern, ulAsap, ulFest].forEach((el) => { el.style.transform = "scaleX(1)"; });
+      [lineWebsite, lineModern, lineFest, lineConflict].forEach((p) => {
+        p.style.strokeDashoffset = "0";
+        p.style.opacity = "0.95";
+      });
+      conflictNode.style.opacity = "1";
+      [brow1, brow2, brow3].forEach((el) => {
+        el.style.opacity = "1";
+        el.style.transform = "none";
+      });
+      dcStamp.style.opacity = "1";
+      dcStamp.style.transform = "scale(1) rotate(-8deg)";
+      stepBtns.forEach((b) => {
+        b.classList.remove("is-active");
+        b.classList.add("is-done");
+      });
+      stepFills.forEach((f) => { if (f) f.style.transform = "scaleX(1)"; });
+    }
+
+    function clearInlineFinishedStyles() {
+      [dcWa, dcEmail, dcBrief, dcCheap, dcPay, dcYou, dcConflict, dcOny, dcOnly, dcStamp,
+        dcSquiggle, dcStrike, ulWebsite, ulModern, ulAsap, ulFest, brow1, brow2, brow3].forEach((el) => {
+        el.style.opacity = "";
+        el.style.transform = "";
+      });
+      [lineWebsite, lineModern, lineFest, lineConflict].forEach((p) => {
+        p.style.strokeDashoffset = "";
+        p.style.opacity = "";
+      });
+      conflictNode.style.opacity = "";
+      desk.style.opacity = "";
+    }
+
+    let rafId = null;
+    function syncStepClasses() {
+      if (anims.length === 0) return;
+      const t = (Number(anims[0].currentTime) || 0) % LOOP_MS;
+      const activeIdx = t < 3000 ? 0 : (t < 6000 ? 1 : 2);
+      stepBtns.forEach((btn, i) => {
+        btn.classList.toggle("is-active", i === activeIdx);
+        btn.classList.toggle("is-done", i < activeIdx);
+      });
+      if (isVisible && !document.hidden && anims[0].playState === "running") {
+        rafId = requestAnimationFrame(syncStepClasses);
+      }
+    }
+
+    function startSyncLoop() {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(syncStepClasses);
+    }
+
+    function pause() {
+      desk.classList.add("is-paused");
+      anims.forEach((a) => a.pause());
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    }
+
+    function resume() {
+      if (prefersReducedMotion() && !manualPlay) return;
+      if (!isVisible || document.hidden || appState.screen !== "landing") return;
+      desk.classList.remove("is-paused");
+      anims.forEach((a) => a.play());
+      startSyncLoop();
+    }
+
+    function jumpToStep(stepIdx) {
+      const targetMs = STEP_STARTS[stepIdx] || 0;
+      if (anims.length === 0) {
+        clearInlineFinishedStyles();
+        computeDeskPaths();
+        buildTimeline(prefersReducedMotion() ? 1 : Infinity);
+      }
+      anims.forEach((a) => {
+        a.currentTime = targetMs;
+        a.play();
+      });
+      desk.classList.remove("is-paused");
+      startSyncLoop();
+    }
+
+    function onShow() {
+      computeDeskPaths();
+      if (prefersReducedMotion() && !manualPlay) {
+        playBtn.hidden = false;
+        applyFinishedState();
+        desk.classList.add("is-paused");
+        return;
+      }
+      playBtn.hidden = !prefersReducedMotion();
+      clearInlineFinishedStyles();
+      if (anims.length === 0) {
+        buildTimeline(prefersReducedMotion() ? 1 : Infinity);
+      }
+      resume();
+    }
+
+    // Step click jump
+    stepBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        manualPlay = true;
+        jumpToStep(Number(btn.dataset.heroStep));
+      });
     });
+
+    // Reduced-motion manual Play button
+    playBtn.addEventListener("click", () => {
+      manualPlay = true;
+      clearInlineFinishedStyles();
+      computeDeskPaths();
+      buildTimeline(1);
+      desk.classList.remove("is-paused");
+      startSyncLoop();
+    });
+
+    // Hover lifts & straightens card + highlights connected SVG line
+    allCards.forEach((card) => {
+      const grp = card.dataset.card;
+      if (!grp) return;
+      const enter = () => desk.classList.add(`hover-${grp}`);
+      const leave = () => desk.classList.remove(`hover-${grp}`);
+      card.addEventListener("mouseenter", enter);
+      card.addEventListener("mouseleave", leave);
+      card.addEventListener("focus", enter);
+      card.addEventListener("blur", leave);
+    });
+
+    // Subtle mouse parallax (desktop only, respects reduced motion)
+    if (els.heroStage) {
+      els.heroStage.addEventListener("pointermove", (e) => {
+        if (window.innerWidth <= 820 || prefersReducedMotion()) return;
+        const rect = els.heroStage.getBoundingClientRect();
+        const nx = (e.clientX - rect.left) / rect.width - 0.5;
+        const ny = (e.clientY - rect.top) / rect.height - 0.5;
+        desk.style.setProperty("--px", `${(nx * 18).toFixed(1)}px`);
+        desk.style.setProperty("--py", `${(ny * 14).toFixed(1)}px`);
+      });
+      els.heroStage.addEventListener("pointerleave", () => {
+        desk.style.setProperty("--px", "0px");
+        desk.style.setProperty("--py", "0px");
+      });
+    }
+
+    // Pause when off screen
+    if ("IntersectionObserver" in window && els.heroStage) {
+      const io = new IntersectionObserver(
+        (entries) => {
+          isVisible = Boolean(entries[0] && entries[0].isIntersecting);
+          if (isVisible) resume();
+          else pause();
+        },
+        { threshold: 0.08 }
+      );
+      io.observe(els.heroStage);
+    }
+
+    // Pause when tab is hidden
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) pause();
+      else resume();
+    });
+
+    // Recompute SVG connector anchors on resize
+    let resizeRaf = null;
+    window.addEventListener("resize", () => {
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(() => {
+        if (appState.screen !== "landing") return;
+        const savedTime = anims[0] ? Number(anims[0].currentTime) || 0 : 0;
+        computeDeskPaths();
+        if (prefersReducedMotion() && !manualPlay) {
+          applyFinishedState();
+        } else if (anims.length > 0) {
+          buildTimeline(prefersReducedMotion() ? 1 : Infinity);
+          anims.forEach((a) => { a.currentTime = savedTime; });
+          if (isVisible && !document.hidden) resume();
+        }
+      });
+    });
+
+    heroDeskController = { pause, resume, onShow, jumpToStep };
+    // Run after layout paint so bounding rects are accurate
+    requestAnimationFrame(() => onShow());
   }
 
-  // --- Auth & Onboarding ---
-  function openAuth(mode = "login") {
+  // --- Auth Slide-Over Side Panel (tabs, show/hide pw, strength, inline validation, Esc + focus trap) ---
+  function computePasswordStrength(pw) {
+    if (!pw) return { score: 0, label: "Use 8 or more characters" };
+    let score = 0;
+    if (pw.length >= 8) score += 1;
+    if (pw.length >= 12) score += 1;
+    if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score += 1;
+    if (/\d/.test(pw) || /[^A-Za-z0-9]/.test(pw)) score += 1;
+    if (pw.length < 8) return { score: 1, label: "Too short (minimum 8 characters)" };
+    const labels = ["", "Weak", "Fair", "Good", "Strong"];
+    return { score: Math.min(4, score), label: labels[Math.min(4, score)] };
+  }
+
+  function updatePasswordStrengthUI() {
+    const isSignup = appState.authMode === "signup";
+    els.pwStrengthBox.hidden = !isSignup;
+    if (!isSignup) return;
+    const { score, label } = computePasswordStrength(els.authPassword.value);
+    els.pwStrengthBars.setAttribute("data-score", String(score));
+    els.pwStrengthLabel.textContent = label;
+  }
+
+  function clearAuthFieldErrors() {
+    els.authEmailErr.hidden = true;
+    els.authEmailErr.textContent = "";
+    els.authEmail.removeAttribute("aria-invalid");
+    els.authPwErr.hidden = true;
+    els.authPwErr.textContent = "";
+    els.authPassword.removeAttribute("aria-invalid");
+    els.authError.hidden = true;
+    els.authError.textContent = "";
+  }
+
+  function setAuthModeUI(mode) {
     appState.authMode = mode;
     const isSignup = mode === "signup";
     els.tabAuthLogin.setAttribute("aria-selected", !isSignup ? "true" : "false");
     els.tabAuthSignup.setAttribute("aria-selected", isSignup ? "true" : "false");
-    els.authHeading.textContent = isSignup ? "Create your BriefReady account" : "Log in to BriefReady";
+    els.authHeading.textContent = isSignup ? "Create your account" : "Welcome back";
     els.authSubtitle.textContent = isSignup
       ? "Save projects across devices and keep your briefs after every deploy."
-      : "Open your saved projects.";
-    els.btnAuthSubmit.textContent = isSignup ? "Create account" : "Log in";
-    els.authError.hidden = true;
+      : "Sign in to open your saved project briefs.";
+    els.authPassword.setAttribute("autocomplete", isSignup ? "new-password" : "current-password");
+    els.authSubmitLabel.textContent = isSignup ? "Create account" : "Log in";
+    clearAuthFieldErrors();
+    updatePasswordStrengthUI();
 
     const draft = getGuestDraft();
     const hasDraft = Boolean(draft && (draft.originalText || draft.brief));
     els.guestImportBox.hidden = !hasDraft;
+  }
 
-    showScreen("auth");
-    els.authEmail.focus();
+  function openAuth(mode = "login", triggerEl = null) {
+    authReturnFocusEl = triggerEl || document.activeElement;
+    setAuthModeUI(mode);
+    els.authDrawer.hidden = false;
+    document.body.style.overflow = "hidden";
+    setTimeout(() => els.authEmail.focus(), 40);
+  }
+
+  function closeAuth(restoreFocus = true) {
+    if (els.authDrawer.hidden) return;
+    els.authDrawer.hidden = true;
+    document.body.style.overflow = "";
+    // Reset password visibility on close for security
+    els.authPassword.type = "password";
+    els.btnTogglePw.textContent = "Show";
+    els.btnTogglePw.setAttribute("aria-label", "Show password");
+    els.btnTogglePw.setAttribute("aria-pressed", "false");
+    clearAuthFieldErrors();
+    if (restoreFocus && authReturnFocusEl && typeof authReturnFocusEl.focus === "function") {
+      authReturnFocusEl.focus();
+    }
+    authReturnFocusEl = null;
+  }
+
+  function getAuthFocusable() {
+    return Array.from(
+      els.authDrawerPanel.querySelectorAll(
+        'button:not([disabled]):not([hidden]), input:not([disabled]):not([hidden]), select:not([disabled]):not([hidden]), [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter((el) => el.offsetParent !== null);
+  }
+
+  function validateAuthInputs() {
+    clearAuthFieldErrors();
+    const email = els.authEmail.value.trim();
+    const password = els.authPassword.value;
+    let valid = true;
+
+    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      els.authEmailErr.textContent = "Enter a valid email address.";
+      els.authEmailErr.hidden = false;
+      els.authEmail.setAttribute("aria-invalid", "true");
+      if (valid) els.authEmail.focus();
+      valid = false;
+    }
+
+    if (!password) {
+      els.authPwErr.textContent = "Enter your password.";
+      els.authPwErr.hidden = false;
+      els.authPassword.setAttribute("aria-invalid", "true");
+      if (valid) els.authPassword.focus();
+      valid = false;
+    } else if (appState.authMode === "signup" && password.length < 8) {
+      els.authPwErr.textContent = "Password must be at least 8 characters.";
+      els.authPwErr.hidden = false;
+      els.authPassword.setAttribute("aria-invalid", "true");
+      if (valid) els.authPassword.focus();
+      valid = false;
+    }
+
+    return valid;
   }
 
   async function handleAuthSubmit(e) {
     e.preventDefault();
-    els.authError.hidden = true;
+    if (!validateAuthInputs()) return;
+
     const email = els.authEmail.value.trim();
     const password = els.authPassword.value;
     const isSignup = appState.authMode === "signup";
@@ -798,6 +1405,10 @@
     }
 
     els.btnAuthSubmit.disabled = true;
+    els.authSpinner.hidden = false;
+    els.authSubmitLabel.textContent = isSignup ? "Creating account..." : "Logging in...";
+    els.btnAuthSubmit.setAttribute("aria-busy", "true");
+
     try {
       const endpoint = isSignup ? "/api/auth/signup" : "/api/auth/login";
       const { res, data } = await apiFetch(endpoint, {
@@ -806,7 +1417,7 @@
       });
 
       if (!res.ok) {
-        els.authError.textContent = data.error || "Authentication failed.";
+        els.authError.textContent = data.error || "Authentication failed. Please check your details.";
         els.authError.hidden = false;
         return;
       }
@@ -817,6 +1428,7 @@
         showToast(`Moved "${data.imported_project.title}" into your account.`);
       }
       els.authPassword.value = "";
+      closeAuth(false);
 
       if (!appState.user.onboarding_completed) {
         showScreen("onboarding");
@@ -826,10 +1438,13 @@
         await openDashboard();
       }
     } catch (_err) {
-      els.authError.textContent = "Network error while contacting server.";
+      els.authError.textContent = "Network error while contacting server. Please try again.";
       els.authError.hidden = false;
     } finally {
       els.btnAuthSubmit.disabled = false;
+      els.authSpinner.hidden = true;
+      els.btnAuthSubmit.removeAttribute("aria-busy");
+      els.authSubmitLabel.textContent = appState.authMode === "signup" ? "Create account" : "Log in";
     }
   }
 
@@ -2591,16 +3206,17 @@
   }
 
   // --- Event Listeners ---
-  els.btnBrandHome.addEventListener("click", () => {
-    if (appState.user) openDashboard();
-    else showScreen("landing");
-  });
-
-  document.querySelectorAll("[data-demo]").forEach((btn) => {
-    btn.addEventListener("click", () => loadLandingDemo(Number(btn.dataset.demo)));
-  });
-
-  els.btnTryGuest.addEventListener("click", () => {
+  function openGuestWorkspace(prefillText = "") {
+    if (prefillText) {
+      resetProjectState();
+      appState.originalText = prefillText;
+      appState.rawOriginalText = prefillText;
+      appState.step = "check";
+      setSaveIndicator("Saved in browser");
+      showScreen("project");
+      runMessageCheck();
+      return;
+    }
     const draft = getGuestDraft();
     if (draft && (draft.originalText || draft.brief)) {
       appState.projectTitle = draft.title || "Untitled project";
@@ -2621,14 +3237,46 @@
     }
     setSaveIndicator("Saved in browser");
     showScreen("project");
+  }
+
+  els.btnBrandHome.addEventListener("click", () => {
+    if (appState.user) openDashboard();
+    else showScreen("landing");
   });
 
-  els.btnLandingLogin.addEventListener("click", () => openAuth("login"));
-  els.btnLandingSignup.addEventListener("click", () => openAuth("signup"));
-  els.tabAuthLogin.addEventListener("click", () => openAuth("login"));
-  els.tabAuthSignup.addEventListener("click", () => openAuth("signup"));
+  // Landing CTAs
+  els.btnTryGuest.addEventListener("click", () => openGuestWorkspace());
+  els.btnClosingGuest.addEventListener("click", () => openGuestWorkspace());
+  els.btnFooterGuest.addEventListener("click", () => openGuestWorkspace());
+  els.btnLandingLogin.addEventListener("click", (e) => openAuth("login", e.currentTarget));
+  els.btnClosingLogin.addEventListener("click", (e) => openAuth("login", e.currentTarget));
+  els.btnFooterSignup.addEventListener("click", (e) => openAuth("signup", e.currentTarget));
+
+  // Auth Drawer controls
+  els.tabAuthLogin.addEventListener("click", () => setAuthModeUI("login"));
+  els.tabAuthSignup.addEventListener("click", () => setAuthModeUI("signup"));
+  els.btnAuthClose.addEventListener("click", () => closeAuth(true));
+  els.authBackdrop.addEventListener("click", () => closeAuth(true));
   els.btnAuthGuest.addEventListener("click", () => {
-    showScreen("project");
+    closeAuth(false);
+    openGuestWorkspace();
+  });
+  els.authEmail.addEventListener("input", () => {
+    els.authEmailErr.hidden = true;
+    els.authEmail.removeAttribute("aria-invalid");
+  });
+  els.authPassword.addEventListener("input", () => {
+    els.authPwErr.hidden = true;
+    els.authPassword.removeAttribute("aria-invalid");
+    updatePasswordStrengthUI();
+  });
+  els.btnTogglePw.addEventListener("click", () => {
+    const showing = els.authPassword.type === "text";
+    els.authPassword.type = showing ? "password" : "text";
+    els.btnTogglePw.textContent = showing ? "Show" : "Hide";
+    els.btnTogglePw.setAttribute("aria-label", showing ? "Show password" : "Hide password");
+    els.btnTogglePw.setAttribute("aria-pressed", showing ? "false" : "true");
+    els.authPassword.focus();
   });
   els.authForm.addEventListener("submit", handleAuthSubmit);
 
@@ -2975,10 +3623,28 @@
     }
   });
 
-  // Global keyboard shortcuts (Escape closes modals & suggestion card)
+  // Global keyboard shortcuts (Escape closes drawer/modals/card; Tab trap inside auth drawer)
   document.addEventListener("keydown", (e) => {
+    if (e.key === "Tab" && !els.authDrawer.hidden) {
+      const focusables = getAuthFocusable();
+      if (focusables.length > 0) {
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+      return;
+    }
+
     if (e.key === "Escape") {
-      if (!els.confirmModal.hidden) {
+      if (!els.authDrawer.hidden) {
+        closeAuth(true);
+      } else if (!els.confirmModal.hidden) {
         pendingDeleteProjectId = null;
         els.confirmModal.hidden = true;
       } else if (!els.renameModal.hidden) {
@@ -3024,7 +3690,6 @@
       showScreen("project");
     } else {
       showScreen("landing");
-      loadLandingDemo(0);
     }
   }
 
